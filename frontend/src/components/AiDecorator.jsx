@@ -18,15 +18,14 @@ const QUICK = [
   "在页面上放一朵小花",
 ];
 
-// 思考过程的文案，对应后端 pipeline/decorate.py 的真实步骤：
-// prompt 构造 → 快模型生成 → 对比度护栏 → 兜底 → 产出预览。
-// 接口是一次性返回（非流式），这里用定时逐条点亮把等待过程可视化，不假装编造结果。
+// 思考态文案：只对应「真实发生的阶段」，不用定时器假推进。
+// /decorate 是一次性返回，无法知道模型内部每一步何时完成；与其编造 700ms 一条的
+// 假进度（模型快时跟不上、慢时停在最后一步干等），不如如实呈现三个可观测阶段：
+// 请求发出 → 等模型返回（耗时不定，用加载动画表达）→ 本地校验并铺成预览。
 const THINK_STEPS = [
   "读懂你的描述与意图",
-  "判断要改配色还是放元素",
-  "生成配色与摆件方案",
-  "校验文字对比度与位置",
-  "铺成可预览的页面",
+  "正在生成配色与摆件方案",
+  "校验对比度并铺成预览",
 ];
 
 // 结果卡内嵌的迷你预览：让用户在「采用」前就能看到这套配色套到气泡上的样子。
@@ -60,32 +59,19 @@ export default function AiDecorator({ deco }) {
   const [result, setResult] = useState(null); // { theme, note, model, mock }
   const [thinkStep, setThinkStep] = useState(-1); // 当前思考步骤下标，-1 表示不在思考
   const inputRef = useRef(null);
-  const thinkTimer = useRef(null);
 
-  // 抽屉关闭/组件卸载时，若还有未采用的预览，撤销掉，避免草稿主题残留；同时清掉思考计时器。
+  // 抽屉关闭/组件卸载时，若还有未采用的预览，撤销掉，避免草稿主题残留。
   useEffect(() => () => {
-    if (thinkTimer.current) clearInterval(thinkTimer.current);
     deco?.resetPreview?.();
   }, [deco]);
-
-  const stopThinking = () => {
-    if (thinkTimer.current) {
-      clearInterval(thinkTimer.current);
-      thinkTimer.current = null;
-    }
-  };
 
   const submit = async (text) => {
     const want = (text ?? input).trim();
     if (!want || !deco?.persona) return;
     setLoading(true);
     setResult(null);
-    // 逐条点亮思考步骤：约每 0.7s 前进一步，停在最后一步等接口返回，绝不提前编造结果。
+    // 真实阶段驱动：0=请求已发出（等模型，耗时不定），不定时推进、不编造进度。
     setThinkStep(0);
-    stopThinking();
-    thinkTimer.current = setInterval(() => {
-      setThinkStep((s) => Math.min(s + 1, THINK_STEPS.length - 1));
-    }, 700);
     try {
       const persona = deco.persona;
       const theme = persona?.spec?.theme || persona?.theme;
@@ -98,6 +84,8 @@ export default function AiDecorator({ deco }) {
           decorations: persona?.spec?.decorations || [],
         },
       });
+      // 模型已返回：进入真实的「校验 + 铺预览」阶段，同步完成，随即收起思考态。
+      setThinkStep(THINK_STEPS.length - 1);
       setResult(data);
       setInput("");
       // 立刻实时套到当前页面；用户没点「采用」前不做任何持久化。
@@ -107,7 +95,6 @@ export default function AiDecorator({ deco }) {
     } catch (e) {
       message.error(e.message || "AI 装修失败，请重试");
     } finally {
-      stopThinking();
       setThinkStep(-1);
       setLoading(false);
     }

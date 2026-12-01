@@ -1,0 +1,84 @@
+/* 导入复刻弹窗：纸感外壳，不跟骨架 --pf-* 变色 */
+.pf-import-lead {
+  margin-bottom: 14px;
+  line-height: 1.7;
+}
+
+.pf-import-raw {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--yz-line-strong);
+  border-radius: 4px;
+  background: var(--yz-card);
+  color: var(--yz-ink);
+  font: 12px/1.6 var(--yz-font-mono, ui-monospace, monospace);
+  resize: vertical;
+}
+
+.pf-import-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.pf-import-reset {
+  border: 0;
+  background: none;
+  color: var(--yz-ink-3);
+  cursor: pointer;
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.pf-import-preview {
+  margin-top: 8px;
+  padding: 14px;
+  border: 1px solid var(--yz-line);
+  border-radius: 6px;
+  background: var(--yz-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf-import-preview-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--yz-ink);
+}
+
+.pf-import-chip {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--yz-line-strong);
+}
+
+.pf-import-skeleton {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--yz-ink-3);
+}
+
+.pf-import-swatch {
+  display: flex;
+  gap: 4px;
+}
+
+.pf-import-swatch span {
+  width: 36px;
+  height: 16px;
+  border-radius: 2px;
+  border: 1px solid var(--yz-line);
+}
+
+.pf-import-prompt {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--yz-ink-2);
+  word-break: break-all;
+}

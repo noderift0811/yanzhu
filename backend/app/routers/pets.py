@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends
@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends
 from ..db import get_db
 from ..deps import get_current_user
 from ..errors import ApiError
+from ..localtime import date_of_utc_ts, user_today
 from ..pets import (
     backfill_checkins,
     ensure_pet,
@@ -101,7 +102,7 @@ def checkin_pet(
     user: sqlite3.Row = Depends(get_current_user),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Dict[str, Any]:
-    """续火花：按 UTC 日期去重。
+    """续火花：按用户本地自然日去重（缺省 UTC+8，前端 X-TZ-Offset 可覆盖）。
 
     - gap=1（昨晚续过）→ streak+1，正常续上
     - gap>=2（断签）→ streak 重置为 1，但 best_streak 保留；返回 recalled=True
@@ -109,13 +110,13 @@ def checkin_pet(
     """
     _owned(conn, persona_id, user["id"])
     row = ensure_pet(conn, persona_id, user["id"])
-    today = datetime.now(timezone.utc).date()
+    today = user_today()
     today_s = today.isoformat()
-    if (row["last_checkin"] or "")[:10] == today_s:
+    if date_of_utc_ts(row["last_checkin"]) == today:
         return _payload(conn, persona_id, {"checked_in": False, "recalled": False})
 
-    last = (row["last_checkin"] or "")[:10]
-    gap = (today - date.fromisoformat(last)).days if last else 999
+    last = date_of_utc_ts(row["last_checkin"])
+    gap = (today - last).days if last else 999
     streak = int(row["streak"]) + 1 if gap <= 1 else 1
     recalled = gap >= 2 and int(row["streak"]) > 0
     best = max(streak, int(row["best_streak"] or 0))

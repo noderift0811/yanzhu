@@ -1,0 +1,107 @@
+/* 私有语料管理：纸感外壳，不跟骨架 --pf-* 变色 */
+.pf-corpus-lead {
+  line-height: 1.7;
+  margin-bottom: 14px;
+}
+
+.pf-corpus-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pf-corpus-empty {
+  padding: 18px;
+  text-align: center;
+  color: var(--yz-ink-3);
+  font-size: 13px;
+  border: 1px dashed var(--yz-line);
+  border-radius: 5px;
+}
+
+.pf-corpus-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid var(--yz-line);
+  border-radius: 5px;
+  background: var(--yz-card);
+}
+
+.pf-corpus-item strong {
+  display: block;
+  font-size: 13px;
+  color: var(--yz-ink);
+}
+
+.pf-corpus-meta {
+  font-size: 11px;
+  color: var(--yz-ink-3);
+}
+
+.pf-corpus-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--yz-line);
+}
+
+.pf-corpus-form .ant-btn-primary {
+  align-self: flex-start;
+}
+
+.pf-corpus-search {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--yz-line);
+}
+
+.pf-corpus-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.pf-corpus-hit {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--yz-paper);
+  font-size: 12px;
+  color: var(--yz-ink-2);
+  line-height: 1.6;
+}
+
+.pf-corpus-hit strong {
+  color: var(--yz-ink);
+  white-space: nowrap;
+}
+
+.pf-corpus-hit span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-corpus-src {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.pf-corpus-src.is-private {
+  background: var(--yz-seal);
+  color: #fff;
+}
+
+.pf-corpus-src.is-builtin {
+  background: var(--yz-line);
+  color: var(--yz-ink-2);
+}

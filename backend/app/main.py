@@ -8,10 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .demo import ensure_demo_user
 from .errors import install_error_handlers
+from .localtime import TZ_HEADER, parse_tz_offset, reset_tz_offset, set_tz_offset
 from .models import init_db
 from .pipeline.knowledge import validate_knowledge
 from .pipeline.presets import validate_presets
-from .routers import agent, auth, chat, decorate, meta, personas, pets
+from .routers import agent, auth, chat, corpus, decorate, imports, memory, meta, personas, pets
 
 
 @asynccontextmanager
@@ -36,7 +37,17 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     install_error_handlers(app)
-    for r in (auth.router, personas.router, agent.router, chat.router, meta.router, decorate.router, pets.router):
+
+    @app.middleware("http")
+    async def bind_user_timezone(request, call_next):
+        # 每个请求按 X-TZ-Offset 绑定自然日时区，缺省 UTC+8。
+        # 用 token 还原，避免并发请求间串时区（ContextVar 是任务隔离的）。
+        token = set_tz_offset(request.headers.get(TZ_HEADER))
+        try:
+            return await call_next(request)
+        finally:
+            reset_tz_offset(token)
+    for r in (auth.router, personas.router, agent.router, chat.router, meta.router, decorate.router, pets.router, memory.router, imports.router, corpus.router):
         app.include_router(r, prefix="/api")
 
     @app.get("/api/health")

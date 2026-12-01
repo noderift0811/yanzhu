@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dropdown, Popconfirm, Space, Tooltip, message } from "antd";
 import { useNavigate } from "react-router-dom";
 import {
@@ -6,12 +6,16 @@ import {
   ArrowLeftOutlined,
   BgColorsOutlined,
   BookOutlined,
+  BulbOutlined,
   CloseOutlined,
+  DatabaseOutlined,
+  BarChartOutlined,
   DownloadOutlined,
   FileTextOutlined,
   FullscreenExitOutlined,
   FullscreenOutlined,
   LogoutOutlined,
+  PlayCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   SkinOutlined,
@@ -35,12 +39,18 @@ import { getSkeleton, SKELETON_NAMES } from "./skeletons/index.js";
 import Avatar from "./Avatar.jsx";
 import AvatarEditor from "./AvatarEditor.jsx";
 import PersonaSettingsModal from "./PersonaSettingsModal.jsx";
+import CorpusModal from "./CorpusModal.jsx";
+import UsageModal from "./UsageModal.jsx";
 import DecorationLayer from "./DecorationLayer.jsx";
 import FollowUpBubbles from "./FollowUpBubbles.jsx";
 import PetCorner from "./PetCorner.jsx";
 import SkeletonPicker from "./SkeletonPicker.jsx";
 import ThemePanel from "./ThemePanel.jsx";
 import PersonaBriefModal from "./PersonaBriefModal.jsx";
+import SafetyCard from "./SafetyCard.jsx";
+import MemoryModal from "./MemoryModal.jsx";
+import ContextBadges from "./ContextBadges.jsx";
+import MessageActions from "./MessageActions.jsx";
 
 const SAVE_ITEMS = [
   { key: "md", label: "对话存为 Markdown" },
@@ -67,7 +77,7 @@ function toneClause(tone) {
 }
 
 // 聊天视图：共用 chrome（头部 + 会话切换）+ 骨架组件（视觉人格）
-export default function ChatView({ persona, onBack, headerExtra, onPersonaChange }) {
+export default function ChatView({ persona, onBack, headerExtra, onPersonaChange, onReplayBuild }) {
   const navigate = useNavigate();
   // 换骨架就地生效：不动会话、不重放建造、不重载消息
   const [current, setCurrent] = useState(persona);
@@ -79,6 +89,12 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
   const [createOpen, setCreateOpen] = useState(false);
   // 人格设置：点头像旁的名字进入，只做头像 / 名字 / 补充设定的确定性修改
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // 长期记忆：站点菜单「ta 记住的事」，可查看/删除自动提取的事实卡
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  // 私有语料：站点菜单「我的语料」，1-3 份 md 复用 BM25 检索
+  const [corpusOpen, setCorpusOpen] = useState(false);
+  // 近 7 天用量：站点菜单入口，按用户自然日聚合 llm_calls
+  const [usageOpen, setUsageOpen] = useState(false);
   const goBuild = ({ body, preset }) => navigate("/build", { state: { body, preset } });
   // 站点下拉：全局导航（新建 / 人格库 / 换场景）+ 今日配额展示
   const me = useMe();
@@ -88,6 +104,10 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
     { key: "create", icon: <PlusOutlined />, label: "新建人格" },
     { key: "personas", icon: <BookOutlined />, label: "人格库" },
     { key: "scene", icon: <SwapOutlined />, label: "换场景" },
+    { key: "replay", icon: <PlayCircleOutlined />, label: "重看建造过程" },
+    { key: "memory", icon: <BulbOutlined />, label: `${current?.name || "ta"} 记住的事` },
+    { key: "corpus", icon: <DatabaseOutlined />, label: "我的语料" },
+    { key: "usage", icon: <BarChartOutlined />, label: "近 7 天用量" },
     { type: "divider" },
     {
       key: "quota",
@@ -110,6 +130,10 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
     if (key === "create") setCreateOpen(true);
     else if (key === "personas") navigate("/personas");
     else if (key === "scene") navigate("/scene");
+    else if (key === "replay") onReplayBuild?.();
+    else if (key === "memory") setMemoryOpen(true);
+    else if (key === "corpus") setCorpusOpen(true);
+    else if (key === "usage") setUsageOpen(true);
     else if (key === "logout") logout();
   };
   // 全屏沉浸：优先用浏览器全屏 API，被拒（iframe / 权限策略）时退化为 CSS 全屏覆盖
@@ -226,7 +250,14 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
   const [conversations, setConversations] = useState([]);
   const [cid, setCid] = useState(null);
   const [convLoading, setConvLoading] = useState(true);
-  const chat = useChat({ conversationId: cid });
+  // 自动标题由 SSE 的 meta 事件回传；用 ref 记住当前会话，避免流式期间切 Tab 写错行。
+  const cidRef = useRef(null);
+  cidRef.current = cid;
+  const onConvTitle = useCallback((title) => {
+    const id = cidRef.current;
+    setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)));
+  }, []);
+  const chat = useChat({ conversationId: cid, onTitle: onConvTitle });
 
   useEffect(() => {
     let live = true;
@@ -528,7 +559,7 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
                 aria-selected={c.id === cid}
                 className={`pf-conv-tab${c.id === cid ? " is-active" : ""}`}
               >
-                <button className="pf-conv-tab-main" onClick={() => setCid(c.id)}>
+                <button className="pf-conv-tab-main" title={c.title} onClick={() => setCid(c.id)}>
                   <span className="pf-conv-label">{c.title}</span>
                 </button>
                 <Popconfirm
@@ -560,14 +591,28 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
       {convLoading ? (
         <div className="pf-chat-loading">正在加载会话…</div>
       ) : (
-        <Skeleton
-          persona={activePersona}
-          messages={chat.messages}
-          sending={chat.sending}
-          error={chat.error}
-          onSend={chat.send}
-        />
+        <>
+          <ContextBadges personaId={current?.id} tone={me?.tone} />
+          <Skeleton
+            persona={activePersona}
+            messages={chat.messages}
+            sending={chat.sending}
+            error={chat.error}
+            onSend={chat.send}
+          />
+        </>
       )}
+
+      <MessageActions
+        containerRef={rootRef}
+        conversationId={cid}
+        messages={chat.messages}
+        sending={chat.sending}
+        disabled={convLoading}
+        onRegenerate={chat.regenerate}
+      />
+
+      <SafetyCard container={rootRef} data={chat.safety} />
 
       <FollowUpBubbles
         container={rootRef}
@@ -625,6 +670,17 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
         onCancel={() => setCreateOpen(false)}
         onConfirm={goBuild}
       />
+
+      <MemoryModal
+        open={memoryOpen}
+        personaId={current?.id}
+        personaName={current?.name}
+        onClose={() => setMemoryOpen(false)}
+      />
+
+      <CorpusModal open={corpusOpen} onClose={() => setCorpusOpen(false)} />
+
+      <UsageModal open={usageOpen} onClose={() => setUsageOpen(false)} />
 
       <PersonaSettingsModal
         open={settingsOpen}

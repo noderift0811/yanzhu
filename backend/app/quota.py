@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
 from typing import Any
 
 from .errors import ApiError
+from .localtime import user_today_str
 
 
 def _today() -> str:
-    return date.today().isoformat()
+    # 统一走请求时区（缺省 UTC+8）：此前用服务器本地 date.today()，
+    # 部署在 UTC 容器时东八区用户 00:00–08:00 配额会晚一天刷新。
+    return user_today_str()
 
 
 def check_quota(conn: sqlite3.Connection, user: Any, kind: str) -> None:

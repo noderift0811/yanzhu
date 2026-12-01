@@ -165,7 +165,7 @@ export default function PetCorner({ personaId, hidden = false, ui, onUiChange })
           </div>
           <div className="pf-pet-calendar-foot">
             <span>近 28 天续火花 {checkedCount} 次</span>
-            <span className="pf-pet-legend"><i /> 已续</span>
+            <span className="pf-pet-legend" title="按你设备的本地时区计算「今天」，每天可续一次"><i /> 已续</span>
           </div>
           <label className="pf-pet-field">
             <span>名字</span>

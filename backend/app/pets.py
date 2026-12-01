@@ -17,6 +17,8 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from .localtime import date_of_utc_ts, user_today
+
 MOODS = {
     "happy": "心情不错，尾巴一直摇",
     "hungry": "有点饿，围着你要吃的",
@@ -39,16 +41,19 @@ STAGE_KEYS = tuple(STAGES)
 
 
 def _today() -> date:
-    return datetime.now(timezone.utc).date()
+    # 用户本地自然日（缺省 UTC+8）。旧实现取 UTC 日期，东八区 00:00–08:00
+    # 打卡会被算成"昨天"，续火花判定错位一整天。
+    return user_today()
 
 
 def _gap_days(last_checkin: Optional[str]) -> Optional[int]:
-    """距上次打卡的天数：0=今天，1=昨天，None=从未打卡。"""
-    if not last_checkin:
-        return None
-    try:
-        last = date.fromisoformat(last_checkin[:10])
-    except ValueError:
+    """距上次打卡的天数：0=今天，1=昨天，None=从未打卡。
+
+    last_checkin 存的是完整 UTC 时间戳（带 +00:00），按用户时区反算日期，
+    而不是直接截前 10 位的 UTC 日期。
+    """
+    last = date_of_utc_ts(last_checkin)
+    if last is None:
         return None
     return (_today() - last).days
 
@@ -148,12 +153,8 @@ def backfill_checkins(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         return
     if conn.execute("SELECT 1 FROM pet_checkins WHERE persona_id=? LIMIT 1", (row["persona_id"],)).fetchone():
         return
-    last = (row["last_checkin"] or "")[:10]
-    if not last:
-        return
-    try:
-        end = date.fromisoformat(last)
-    except ValueError:
+    end = date_of_utc_ts(row["last_checkin"])
+    if end is None:
         return
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     for i in range(int(row["streak"])):
@@ -165,15 +166,24 @@ def backfill_checkins(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
 
 
 def pet_calendar(conn: sqlite3.Connection, persona_id: str, days: int = 28) -> List[Dict[str, Any]]:
-    """最近 days 天的打卡格子（旧→新），用于日历热力图。"""
+    """最近 days 天的打卡格子（旧→新），用于日历热力图。
+
+    历史 checkin_date 存 UTC 日期、新代码存本地日期；这里一律从 created_at
+    （完整 UTC 时间戳）按用户时区反算，新老数据归到同一自然日，无需数据迁移。
+    """
     today = _today()
-    marked = {
-        r["checkin_date"]
-        for r in conn.execute(
-            "SELECT checkin_date FROM pet_checkins WHERE persona_id=? AND checkin_date>=?",
-            (persona_id, (today - timedelta(days=days - 1)).isoformat()),
-        )
-    }
+    marked = set()
+    for r in conn.execute(
+        "SELECT checkin_date, created_at FROM pet_checkins WHERE persona_id=?",
+        (persona_id,),
+    ):
+        d = date_of_utc_ts(r["created_at"])
+        if d is None:  # created_at 缺失的极老数据兜底读 checkin_date
+            try:
+                d = date.fromisoformat(str(r["checkin_date"])[:10])
+            except ValueError:
+                continue
+        marked.add(d.isoformat())
     return [
         {
             "date": (today - timedelta(days=days - 1 - i)).isoformat(),

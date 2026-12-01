@@ -1,0 +1,91 @@
+/* 近 7 天用量：纸感外壳，不跟骨架 --pf-* 变色 */
+.pf-usage-lead {
+  line-height: 1.7;
+  margin-bottom: 16px;
+}
+
+.pf-usage-chart {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  height: 180px;
+  padding: 10px 0 0;
+  border-bottom: 1px solid var(--yz-line-strong);
+}
+
+.pf-usage-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.pf-usage-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 36px;
+  flex: 1;
+  gap: 2px;
+}
+
+.pf-usage-seg {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  min-height: 3px;
+}
+
+.pf-usage-empty {
+  display: block;
+  height: 2px;
+  width: 100%;
+  background: var(--yz-line);
+}
+
+.pf-usage-engineer { background: var(--yz-brand); }
+.pf-usage-persona { background: var(--yz-seal); }
+.pf-usage-suggest { background: var(--yz-ink-3); }
+.pf-usage-decorate { background: #b8860b; }
+
+.pf-usage-date {
+  font-size: 11px;
+  color: var(--yz-ink-3);
+  white-space: nowrap;
+}
+
+.pf-usage-date.is-today {
+  color: var(--yz-seal);
+  font-weight: 600;
+}
+
+.pf-usage-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--yz-ink-2);
+}
+
+.pf-usage-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pf-usage-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.pf-usage-note {
+  color: var(--yz-ink-3);
+}

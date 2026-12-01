@@ -91,8 +91,14 @@ html, body { margin: 0; padding: 0; background: ${bg}; }
   margin: 4px auto 20px;
   padding: 0 20px;
   font: 12px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  opacity: 0.45;
+  opacity: 0.6;
   text-align: center;
+}
+.pf-export-note a {
+  color: #9c4f3d;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(156, 79, 61, 0.4);
+  margin-left: 8px;
 }
 `;
 
@@ -108,6 +114,9 @@ function esc(text) {
  */
 export function buildPageHtml({ rootEl, persona, conversation, exportedAt = new Date() }) {
   if (!rootEl) throw new Error("页面还没准备好，稍后再试");
+  // 内链固化导出当时的站点地址：临时隧道域名会变，但这张 HTML 在导出的当下
+  // 「点开就能回到言筑」是真实可访问的；不做静态 QR，否则域名一换全是死链。
+  const siteUrl = `${window.location.origin}${window.location.pathname}`;
 
   const clone = rootEl.cloneNode(true);
   clone.classList.remove("pf-chat--immersive");
@@ -127,6 +136,9 @@ export function buildPageHtml({ rootEl, persona, conversation, exportedAt = new 
   clone.querySelectorAll("button").forEach((el) => el.setAttribute("disabled", "disabled"));
   // 流式期间的动画残留（打字点）不必带走
   clone.querySelectorAll(".sk-typing").forEach((n) => n.remove());
+  // 消息级操作条是聊天态的交互，静态页里点了没反应，连同定位锚 class 一起摘掉
+  clone.querySelectorAll(".pf-msg-actions").forEach((n) => n.remove());
+  clone.querySelectorAll(".pf-msg-anchor").forEach((n) => n.classList.remove("pf-msg-anchor"));
   // 摆件保留（它是用户装饰的一部分），但选中态工具条和拖拽提示属于编辑态，不带走
   clone.querySelectorAll(".pf-deco").forEach((n) => n.classList.remove("is-selected"));
   clone.querySelectorAll(".pf-deco-toolbar").forEach((n) => n.remove());
@@ -176,7 +188,7 @@ ${EXPORT_CSS(pageBg)}
 <div class="pf-home">
 ${clone.outerHTML}
 </div>
-<footer class="pf-export-note">言筑 YanZhu · 导出于 ${humanTime} · 这是一张静态页面，对话记录止于导出时刻</footer>
+<footer class="pf-export-note">言筑 YanZhu · 导出于 ${humanTime} · 静态页面，对话止于导出时刻<a href="${esc(siteUrl)}" target="_blank" rel="noopener">来言筑搭一个 →</a></footer>
 <script type="application/json" id="yanzhu-spec">
 ${specJson}
 </script>

@@ -1371,3 +1371,195 @@ html:fullscreen {
   padding: 8px 22px;
 }
 
+/* ---------- 消息级操作：复制 / 重新生成 ---------- */
+/* 由 MessageActions 按 data-role 顺序注入，16 套骨架共用一套外壳样式，不碰骨架视觉。 */
+.pf-msg-anchor {
+  position: relative;
+}
+
+.pf-msg-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 6;
+  display: inline-flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+[data-role]:hover > .pf-msg-actions,
+.pf-msg-actions:hover,
+.pf-msg-actions:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pf-msg-action-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  background: rgba(24, 26, 30, 0.78);
+  color: #f6f2e9;
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 3px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+.pf-msg-action-btn:hover {
+  background: rgba(24, 26, 30, 0.94);
+}
+
+/* 触摸设备没有 hover：常显但压低存在感，避免功能完全不可达 */
+@media (hover: none) {
+  .pf-msg-actions {
+    opacity: 0.72;
+    pointer-events: auto;
+  }
+}
+
+/* ---------- 人格库：当前场景 / 已归档 只读回看 ---------- */
+.pf-personas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.pf-personas-head .ant-typography {
+  margin: 0;
+}
+
+.pf-scope-tabs {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.pf-arch-badge {
+  font-size: 11px;
+  color: var(--yz-ink-soft, #8a6a58);
+  border: 1px solid rgba(140, 100, 80, 0.28);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.pf-arch-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--yz-ink-soft, #8a6a58);
+}
+
+.pf-arch-note {
+  margin-bottom: 12px;
+}
+
+.pf-arch-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 14px;
+  min-height: 300px;
+}
+
+.pf-arch-convs {
+  border-right: 1px solid rgba(127, 127, 127, 0.18);
+  padding-right: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.pf-arch-col-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--yz-ink-soft, #8a6a58);
+  margin-bottom: 8px;
+}
+
+.pf-arch-conv {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 7px 9px !important;
+  font-size: 13px;
+}
+
+.pf-arch-conv:hover {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.pf-arch-conv.is-active {
+  background: rgba(156, 63, 40, 0.1);
+  color: var(--yz-brand-deep, #9c3f28);
+}
+
+.pf-arch-msgs {
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.pf-arch-msg {
+  margin-bottom: 12px;
+}
+
+.pf-arch-msg-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--yz-ink-soft, #8a6a58);
+}
+
+.pf-arch-msg-role {
+  font-weight: 600;
+}
+
+.pf-arch-msg-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.65;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.pf-arch-msg-user .pf-arch-msg-text {
+  background: rgba(156, 63, 40, 0.08);
+}
+
+.pf-arch-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.pf-arch-footer .pf-arch-col-title {
+  margin: 0 6px 0 0;
+}
+
+@media (max-width: 640px) {
+  .pf-arch-body {
+    grid-template-columns: 1fr;
+  }
+
+  .pf-arch-convs {
+    border-right: 0;
+    border-bottom: 1px solid rgba(127, 127, 127, 0.18);
+    padding-right: 0;
+    padding-bottom: 8px;
+    max-height: 150px;
+  }
+
+  .pf-arch-msgs {
+    max-height: 320px;
+  }
+}
+

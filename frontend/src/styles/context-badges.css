@@ -1,0 +1,38 @@
+/* 生效上下文徽章：纸感外壳 token，不跟骨架变色——它是平台层的状态提示 */
+
+.pf-ctx-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 18px 0;
+  font-size: 11px;
+}
+
+.pf-ctx-label {
+  color: var(--yz-ink-3);
+  letter-spacing: 0.04em;
+}
+
+.pf-ctx-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--yz-line);
+  background: var(--yz-card, #fffdf8);
+  color: var(--yz-ink-2);
+  line-height: 1.7;
+}
+
+.pf-ctx-tone {
+  border-color: #d9c7b2;
+  color: #8a6247;
+}
+
+.pf-ctx-memory {
+  border-color: #c9d6cd;
+  color: #4f6b58;
+}
+
+@media (max-width: 768px) {
+  .pf-ctx-badges { padding: 6px 12px 0; gap: 5px; }
+}

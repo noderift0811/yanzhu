@@ -51,6 +51,18 @@ export async function chooseScene(scene, confirm = false) {
   return data;
 }
 
+// 24h 内反悔场景切换：普通账号一次机会，demo 豁免（后端关闭）
+export async function undoScene() {
+  const data = await request("/auth/scene/undo", { method: "POST" });
+  publish({ ...(cache || {}), ...data });
+  return data;
+}
+
+// 近 7 天 LLM 调用统计（按用户自然日聚合）
+export function fetchUsage() {
+  return request("/auth/usage");
+}
+
 export async function patchTone(patch) {
   const data = await request("/auth/tone", { method: "PATCH", body: patch });
   publish({ ...(cache || {}), tone: data.tone });

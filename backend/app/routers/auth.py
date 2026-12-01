@@ -12,7 +12,7 @@ from ..db import get_db
 from ..deps import get_current_user
 from ..errors import ApiError
 from ..ratelimit import LOGIN_LIMIT, REGISTER_LIMIT, check_limit_if_enabled
-from ..scenes import choose_scene, ensure_primary_persona, scene_profile, tone_of, update_tone
+from ..scenes import choose_scene, ensure_primary_persona, scene_profile, tone_of, undo_scene, update_tone
 from ..schemas import LoginIn, RefreshIn, RegisterIn, SceneIn, TokenOut, ToneIn
 from ..security import (
     create_access_token,
@@ -104,7 +104,7 @@ def me(
         "quota_reset_at": user["quota_reset_at"],
         "created_at": user["created_at"],
         # 场景与语气：前端据此决定是否强制进引导页、悬浮球显示什么状态
-        **scene_profile(user),
+        **scene_profile(user, conn),
         "tone": tone_of(user),
         # 登录落点：有主页面则直接进 /chat/:id，否则进开站页
         "primary_persona_id": ensure_primary_persona(conn, user),
@@ -119,6 +119,49 @@ def set_scene(
 ) -> dict:
     """首次选场景或受控切换。规则全在 scenes.py，路由只做透传。"""
     return choose_scene(conn, user, body.scene, body.confirm)
+
+
+@router.get("/usage")
+def usage(
+    user: sqlite3.Row = Depends(get_current_user),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """近 7 天 LLM 调用统计：按用户自然日聚合，按用途分列。
+
+    口径：llm_calls.created_at 是完整 UTC 时间戳，用 date_of_utc_ts 反算本地日期，
+    与配额/宠物的自然日一致；只统计该账号，含失败调用（status 区分）。
+    """
+    from datetime import timedelta
+
+    from ..localtime import date_of_utc_ts, user_today
+
+    today = user_today()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    buckets = {d: {} for d in days}
+    rows = conn.execute(
+        "SELECT purpose, status, created_at FROM llm_calls WHERE user_id=? AND created_at>=?",
+        (user["id"], (today - timedelta(days=7)).isoformat()),
+    ).fetchall()
+    for r in rows:
+        d = date_of_utc_ts(r["created_at"])
+        if not d or d.isoformat() not in buckets:
+            continue
+        b = buckets[d.isoformat()]
+        slot = b.setdefault(r["purpose"], {"ok": 0, "error": 0})
+        slot[r["status"] if r["status"] in ("ok", "error") else "error"] += 1
+    return {
+        "days": [{"date": d, "purposes": buckets[d]} for d in days],
+        "total": sum(sum(v["ok"] + v["error"] for v in b.values()) for b in buckets.values()),
+    }
+
+
+@router.post("/scene/undo")
+def undo_switch(
+    user: sqlite3.Row = Depends(get_current_user),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """24h 内反悔一次场景切换；demo 账号拒绝（它本就能随时连切）。"""
+    return undo_scene(conn, user)
 
 
 @router.patch("/tone")

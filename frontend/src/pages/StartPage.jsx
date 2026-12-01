@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Typography } from "antd";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useMe } from "../lib/me.js";
 import PersonaBriefModal from "../components/PersonaBriefModal.jsx";
 import "../styles/start.css";
@@ -9,8 +9,11 @@ import "../styles/start.css";
 // 专属网站模式的「空地」状态——品牌 + 三句话 + 一个开始搭建的入口。
 export default function StartPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const me = useMe();
   const needScene = me?.scene_chosen === false;
+  // 从骨架画廊「照这个风格新建」带过来的风格提示，预填到限定词弹窗（骨架仍由 AI 定）
+  const styleHint = location.state?.styleHint || "";
   const [createOpen, setCreateOpen] = useState(false);
 
   const goBuild = ({ body, preset }) => navigate("/build", { state: { body, preset } });
@@ -52,6 +55,7 @@ export default function StartPage() {
       <PersonaBriefModal
         open={createOpen}
         mode="create"
+        initial={{ tags: [], free_text: styleHint, name: "" }}
         onCancel={() => setCreateOpen(false)}
         onConfirm={goBuild}
       />

@@ -1,0 +1,47 @@
+/* 「ta 记住的事」事实卡列表：纸感外壳 token，不跟骨架变色 */
+
+.pf-mem-hint {
+  font-size: 12.5px !important;
+  line-height: 1.75 !important;
+  margin-bottom: 14px !important;
+}
+
+.pf-mem-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.pf-mem-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 9px 13px;
+  border: 1px solid var(--yz-line);
+  border-left: 3px solid var(--yz-seal);
+  border-radius: 7px;
+  background: var(--yz-card, #fffdf8);
+}
+
+.pf-mem-fact {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--yz-ink);
+  word-break: break-word;
+}
+
+.pf-mem-foot {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--yz-line);
+  font-size: 11.5px;
+  color: var(--yz-ink-3);
+  text-align: right;
+}

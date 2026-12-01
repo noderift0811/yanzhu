@@ -92,7 +92,16 @@ def list_tools() -> Dict[str, Any]:
 # ---- 确定性 handler ----
 
 def _h_retrieve(args: Dict[str, Any], ctx: Dict[str, Any]) -> Dict[str, Any]:
-    hits = retrieve(args.get("query", ""), top_k=int(args.get("top_k", 3)), preset_id=args.get("preset_id"))
+    private_entries = ctx.get("private_entries")
+    if private_entries:
+        from ..private_corpus import retrieve as retrieve_merged
+
+        hits = retrieve_merged(
+            args.get("query", ""), top_k=int(args.get("top_k", 3)),
+            preset_id=args.get("preset_id"), private_entries=private_entries,
+        )
+    else:
+        hits = retrieve(args.get("query", ""), top_k=int(args.get("top_k", 3)), preset_id=args.get("preset_id"))
     return {"count": len(hits), "top_ids": [h["id"] for h in hits], "hits": hits}
 
 

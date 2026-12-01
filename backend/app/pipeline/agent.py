@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Any, AsyncIterator, Dict, List, Tuple
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 from .knowledge import build_query, format_for_prompt
 from .presets import scene_of
@@ -170,6 +170,7 @@ async def run_agent(
     *,
     persona_adapter=None,
     user_query: str = "",
+    private_entries: Optional[List[Dict[str, Any]]] = None,
 ) -> AsyncIterator[Tuple[str, Dict[str, Any]]]:
     """产出 (event, data) 元组；路由层包装成 SSE。
 
@@ -182,6 +183,8 @@ async def run_agent(
         "engineer_adapter": engineer_adapter,
         "persona_adapter": persona_adapter,
         "runners": RUNNERS,
+        # 私有语料只在检索工具里作补充证据，护栏条目始终保底；不进 LLM 之外的任何写路径
+        "private_entries": private_entries or [],
     }
     trace: List[Dict[str, Any]] = []
     tools_called: List[str] = []

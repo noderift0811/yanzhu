@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, Typography, message } from "antd";
 import { CheckCircleFilled } from "@ant-design/icons";
 import { request } from "../lib/api.js";
+import SkeletonThumb from "./SkeletonThumb.jsx";
 
 // 换骨架：不重跑工程师 AI，直接套用另一套预置骨架（不含 emoji、不生成图片）
 export default function SkeletonPicker({ open, persona, onClose, onSwitched }) {
@@ -75,6 +76,7 @@ export default function SkeletonPicker({ open, persona, onClose, onSwitched }) {
               >
                 {on && <span className="pf-sk-flag">当前</span>}
                 {sel && !on && <CheckCircleFilled className="pf-sk-tick" />}
+                <SkeletonThumb skeletonId={s.id} theme={s.theme} name={s.name} />
                 <span className="pf-sk-name">{s.name}</span>
                 <span className="pf-sk-visual">{s.visual}</span>
                 <span className="pf-sk-fit">{s.fit}</span>

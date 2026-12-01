@@ -1,0 +1,59 @@
+/* 危机求助卡：Portal 挂在骨架消息区末尾。刻意用固定纸感色值而非骨架 --pf-*，
+   保证任意深色/浅色骨架下都清晰可读——生命安全信息不随风格变色。 */
+
+.pf-safety-card {
+  margin: 14px 0 8px;
+  padding: 15px 17px;
+  border: 1px solid #d9b8a6;
+  border-left: 3px solid #b3402f;
+  border-radius: 10px;
+  background: #fffaf5;
+  color: #2e2a25;
+  box-shadow: 0 3px 14px rgba(80, 40, 24, 0.08);
+  animation: pf-safety-in 0.3s ease-out both;
+}
+
+@keyframes pf-safety-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pf-safety-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b3402f;
+  margin-bottom: 7px;
+}
+
+.pf-safety-lead {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #4a4239;
+}
+
+.pf-safety-resources {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: #2e2a25;
+}
+
+.pf-safety-resources li { margin: 1px 0; }
+
+.pf-safety-foot {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed #e6d9c8;
+  font-size: 11px;
+  color: #9b8e7f;
+}
+
+@media (max-width: 768px) {
+  .pf-safety-card { padding: 12px 13px; margin: 12px 0 6px; }
+  .pf-safety-lead, .pf-safety-resources { font-size: 12px; }
+}

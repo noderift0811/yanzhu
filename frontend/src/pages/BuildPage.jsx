@@ -9,6 +9,7 @@ export default function BuildPage() {
   const navigate = useNavigate();
   const { body, preset } = location.state || {};
 
+  // 五步施工完成才带 reveal 标记；日常访问 /chat/:id 不播动画
   if (!body) return <Navigate to="/personas" replace />;
 
   return (
@@ -16,7 +17,9 @@ export default function BuildPage() {
       <AgentBuildView
         body={body}
         preset={preset}
-        onDone={(persona) => navigate(`/chat/${persona.id}`, { replace: true })}
+        onDone={(persona) =>
+          navigate(`/chat/${persona.id}`, { replace: true, state: { reveal: true } })
+        }
         onBack={() => navigate("/personas", { replace: true })}
       />
     </div>

@@ -18,6 +18,8 @@ export default function PersonaBriefModal({
   initial = EMPTY,
   rebuildTargetId = null,
   rebuildName = "",
+  // 人格库「重新生成」传 overwrite，保持覆盖当前人格（保留 id/会话）的原语义
+  defaultTarget = "new",
   onCancel,
   onConfirm, // ({ body, preset }) => void
 }) {
@@ -36,7 +38,7 @@ export default function PersonaBriefModal({
       name: initial?.name || "",
     });
     setQuery("");
-    setTarget("new");
+    setTarget(defaultTarget);
     if (me?.scene_id) {
       request("/meta/presets", { auth: false })
         .then((d) => {
@@ -48,7 +50,7 @@ export default function PersonaBriefModal({
       setPreset(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, me?.scene_id]);
+  }, [open, me?.scene_id, defaultTarget]);
 
   const valid = brief.tags.length > 0 || brief.free_text.trim().length > 0;
 

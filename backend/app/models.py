@@ -75,6 +75,29 @@ SCHEMA_SQL = [
         created_at TEXT NOT NULL,
         PRIMARY KEY (persona_id, checkin_date)
     )""",
+    """CREATE TABLE IF NOT EXISTS persona_memories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        persona_id TEXT NOT NULL,
+        fact TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(persona_id, fact)
+    )""",
+    """CREATE TABLE IF NOT EXISTS scene_switches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        from_scene TEXT NOT NULL,
+        to_scene TEXT NOT NULL,
+        switched_at TEXT NOT NULL,
+        undone_at TEXT
+    )""",
+    """CREATE TABLE IF NOT EXISTS user_corpus (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        content TEXT NOT NULL,
+        entry_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS llm_calls (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id TEXT NOT NULL,
@@ -90,8 +113,11 @@ SCHEMA_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_conv_user ON conversations(user_id, persona_id)",
     "CREATE INDEX IF NOT EXISTS idx_msg_conv ON messages(conversation_id, id)",
     "CREATE INDEX IF NOT EXISTS idx_pets_user ON pets(user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_memory_persona ON persona_memories(persona_id, id)",
     "CREATE INDEX IF NOT EXISTS idx_checkins_persona ON pet_checkins(persona_id, checkin_date)",
     "CREATE INDEX IF NOT EXISTS idx_llm_calls_user ON llm_calls(user_id, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_corpus_user ON user_corpus(user_id, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_switches_user ON scene_switches(user_id, switched_at)",
 ]
 
 

@@ -1,45 +1,61 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Col, Empty, Modal, Popconfirm, Row, Space, Tooltip, Typography, message } from "antd";
-import { BgColorsOutlined, EditOutlined, ReloadOutlined, StarFilled, StarOutlined, SwapOutlined } from "@ant-design/icons";
+import { Button, Card, Col, Empty, Modal, Popconfirm, Row, Segmented, Space, Tooltip, Typography, message } from "antd";
+import {
+  BgColorsOutlined,
+  EditOutlined,
+  HistoryOutlined,
+  ImportOutlined,
+  ReloadOutlined,
+  StarFilled,
+  StarOutlined,
+  SwapOutlined,
+} from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { request } from "../lib/api.js";
 import AppHeader from "../components/AppHeader.jsx";
-import TagEditor from "../components/TagEditor.jsx";
 import NameField from "../components/NameField.jsx";
 import Avatar from "../components/Avatar.jsx";
 import SkeletonPicker from "../components/SkeletonPicker.jsx";
 import ThemePanel from "../components/ThemePanel.jsx";
 import PersonaPreview from "../components/PersonaPreview.jsx";
 import PersonaBriefModal from "../components/PersonaBriefModal.jsx";
+import ArchivedHistoryModal from "../components/ArchivedHistoryModal.jsx";
+import ImportModal from "../components/ImportModal.jsx";
 import { SKELETON_NAMES } from "../components/skeletons/index.js";
 
-// 人格库：卡片网格 + 进入 / 改名 / 换骨架 / 重新生成 / 删除
+// 人格库：卡片网格 + 当前场景 / 已归档切换。归档 Tab 只读回看历史，不产生新内容。
 export default function PersonasPage() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [regenTarget, setRegenTarget] = useState(null); // { persona, draft }
-  const [regenLoading, setRegenLoading] = useState(false);
+  const [scope, setScope] = useState("active"); // active | archived
+  const [activeCount, setActiveCount] = useState(0);
+  const [archivedCount, setArchivedCount] = useState(0);
+  const [historyTarget, setHistoryTarget] = useState(null); // 归档人格只读回看
+  const [regenTarget, setRegenTarget] = useState(null); // 重新生成目标人格（统一走 /build 五步链路）
   const [pickTarget, setPickTarget] = useState(null); // 换骨架目标人格
   const [themeTarget, setThemeTarget] = useState(null); // 调配色目标人格
   const [renameTarget, setRenameTarget] = useState(null); // 改名目标人格
   const [renameValue, setRenameValue] = useState("");
   const [renaming, setRenaming] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const goBuild = ({ body, preset }) => navigate("/build", { state: { body, preset } });
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await request("/personas");
+      const data = await request(`/personas?scope=${scope}`);
       setItems(data.items || []);
+      setActiveCount(data.active_count ?? 0);
+      setArchivedCount(data.archived_count ?? 0);
     } catch (e) {
       message.error(e.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     load();
@@ -64,28 +80,6 @@ export default function PersonasPage() {
       load();
     } catch (e) {
       message.error(e.message);
-    }
-  };
-
-  const regenerate = async () => {
-    if (!regenTarget) return;
-    const { persona, draft } = regenTarget;
-    if (draft.tags.length === 0 && !draft.free_text.trim()) {
-      message.warning("请至少选择一个标签或填写描述");
-      return;
-    }
-    setRegenLoading(true);
-    try {
-      await request(`/personas/${persona.id}/regenerate`, {
-        method: "POST",
-        body: { tags: draft.tags, free_text: draft.free_text, name: (draft.name || "").trim() || undefined },
-      });
-      setRegenTarget(null);
-      navigate(`/chat/${persona.id}`); // 进入即重放建造揭晓
-    } catch (e) {
-      message.error(e.message);
-    } finally {
-      setRegenLoading(false);
     }
   };
 
@@ -121,19 +115,47 @@ export default function PersonasPage() {
     }
   };
 
+  const archived = scope === "archived";
+
   return (
     <div className="pf-home">
-      <AppHeader right={<Button size="small" type="text" onClick={() => setCreateOpen(true)}>新建人格</Button>} />
+      <AppHeader
+        right={
+          archived ? null : (
+            <Space size={4}>
+              <Button size="small" type="text" icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>
+                导入复刻
+              </Button>
+              <Button size="small" type="text" onClick={() => setCreateOpen(true)}>新建人格</Button>
+            </Space>
+          )
+        }
+      />
       <div className="pf-page">
-        <Typography.Title level={4}>人格库</Typography.Title>
+        <div className="pf-personas-head">
+          <Typography.Title level={4}>人格库</Typography.Title>
+          <Segmented
+            className="pf-scope-tabs"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { label: `当前场景 (${activeCount})`, value: "active" },
+              { label: `已归档 (${archivedCount})`, value: "archived" },
+            ]}
+          />
+        </div>
         {loading ? (
           <div className="pf-chat-loading">正在加载…</div>
         ) : items.length === 0 ? (
-          <Empty description="还没有人格，去创建一个吧">
-            <Button type="primary" onClick={() => setCreateOpen(true)}>
-              新建人格
-            </Button>
-          </Empty>
+          archived ? (
+            <Empty description="还没有归档的人格。切换场景时，旧场景的人格会收进这里，随时可以翻出来回看" />
+          ) : (
+            <Empty description="还没有人格，去创建一个吧">
+              <Button type="primary" onClick={() => setCreateOpen(true)}>
+                新建人格
+              </Button>
+            </Empty>
+          )
         ) : (
           <Row gutter={[16, 16]} align="stretch">
             {items.map((p) => (
@@ -142,83 +164,110 @@ export default function PersonasPage() {
                   className="pf-persona-card"
                   /* 封面即这套骨架的实时渲染：一眼看到界面长什么样，而不是读一行字 */
                   cover={<PersonaPreview persona={p} />}
-                  actions={[
-                    <Button key="open" type="link" size="small" onClick={() => navigate(`/chat/${p.id}`)}>
-                      进入聊天
-                    </Button>,
-                    <Button key="rename" type="link" size="small" icon={<EditOutlined />} onClick={() => openRename(p)}>
-                      改名
-                    </Button>,
-                    <Button
-                      key="regen"
-                      type="link"
-                      size="small"
-                      icon={<ReloadOutlined />}
-                      onClick={() =>
-                        setRegenTarget({
-                          persona: p,
-                          draft: {
-                            tags: p.keywords?.tags || [],
-                            free_text: p.keywords?.free_text || "",
-                            // 回填当前名字：重新生成不该悄悄把用户起的名字换掉
-                            name: p.name || "",
-                          },
-                        })
-                      }
-                    >
-                      重新生成
-                    </Button>,
-                    <Popconfirm
-                      key="del"
-                      title="删除这个人格？"
-                      description="其会话与消息将一并删除"
-                      okText="删除"
-                      cancelText="取消"
-                      onConfirm={() => remove(p.id)}
-                    >
-                      <Button type="link" size="small" danger>
-                        删除
-                      </Button>
-                    </Popconfirm>,
-                  ]}
+                  actions={
+                    archived
+                      ? [
+                          <Button
+                            key="history"
+                            type="link"
+                            size="small"
+                            icon={<HistoryOutlined />}
+                            onClick={() => setHistoryTarget(p)}
+                          >
+                            查看历史
+                          </Button>,
+                          <Popconfirm
+                            key="del"
+                            title="删除这个归档人格？"
+                            description="其会话与消息将一并删除，且无法恢复"
+                            okText="删除"
+                            cancelText="取消"
+                            onConfirm={() => remove(p.id)}
+                          >
+                            <Button type="link" size="small" danger>
+                              删除
+                            </Button>
+                          </Popconfirm>,
+                        ]
+                      : [
+                          <Button key="open" type="link" size="small" onClick={() => navigate(`/chat/${p.id}`)}>
+                            进入聊天
+                          </Button>,
+                          <Button key="rename" type="link" size="small" icon={<EditOutlined />} onClick={() => openRename(p)}>
+                            改名
+                          </Button>,
+                          <Button
+                            key="regen"
+                            type="link"
+                            size="small"
+                            icon={<ReloadOutlined />}
+                            onClick={() => setRegenTarget(p)}
+                          >
+                            重新生成
+                          </Button>,
+                          <Popconfirm
+                            key="del"
+                            title="删除这个人格？"
+                            description="其会话与消息将一并删除"
+                            okText="删除"
+                            cancelText="取消"
+                            onConfirm={() => remove(p.id)}
+                          >
+                            <Button type="link" size="small" danger>
+                              删除
+                            </Button>
+                          </Popconfirm>,
+                        ]
+                  }
                 >
                   <div className="pf-persona-head">
                     <Avatar name={p.name} theme={p.theme} size={48} avatar={p.avatar} />
                     <div className="pf-persona-meta">
                       <div className="pf-persona-name-row">
                         <Typography.Text strong>{p.name}</Typography.Text>
-                        <Tooltip title={p.is_primary ? "登录后直达的主页面" : "设为登录后的主页面"}>
+                        {archived ? (
+                          <span className="pf-arch-badge">已归档 · 只读</span>
+                        ) : (
+                          <Tooltip title={p.is_primary ? "登录后直达的主页面" : "设为登录后的主页面"}>
+                            <button
+                              type="button"
+                              className={`pf-primary-star${p.is_primary ? " is-on" : ""}`}
+                              onClick={() => setPrimary(p)}
+                              aria-label={p.is_primary ? "当前主页面" : "设为主页面"}
+                            >
+                              {p.is_primary ? <StarFilled /> : <StarOutlined />}
+                            </button>
+                          </Tooltip>
+                        )}
+                      </div>
+                      {archived ? (
+                        <div className="pf-persona-sub pf-arch-meta">
+                          <span>来自「{p.scene_name || "自由创作"}」</span>
+                          <span>归档于 {p.archived_at ? new Date(p.archived_at).toLocaleDateString("zh-CN") : "—"}</span>
+                        </div>
+                      ) : (
+                        <div className="pf-persona-sub">
                           <button
                             type="button"
-                            className={`pf-primary-star${p.is_primary ? " is-on" : ""}`}
-                            onClick={() => setPrimary(p)}
-                            aria-label={p.is_primary ? "当前主页面" : "设为主页面"}
+                            className="pf-skeleton-chip"
+                            onClick={() => setPickTarget(p)}
+                            title="点一下换一套骨架，不消耗生成次数"
                           >
-                            {p.is_primary ? <StarFilled /> : <StarOutlined />}
+                            {SKELETON_NAMES[p.skeleton_id] || p.skeleton_id}
+                            <SwapOutlined className="pf-skeleton-chip-dot" />
                           </button>
-                        </Tooltip>
-                      </div>
-                      <div className="pf-persona-sub">
-                        <button
-                          type="button"
-                          className="pf-skeleton-chip"
-                          onClick={() => setPickTarget(p)}
-                          title="点一下换一套骨架，不消耗生成次数"
-                        >
-                          {SKELETON_NAMES[p.skeleton_id] || p.skeleton_id}
-                          <SwapOutlined className="pf-skeleton-chip-dot" />
-                        </button>
-                        <button
-                          type="button"
-                          className="pf-theme-chip"
-                          onClick={() => setThemeTarget(p)}
-                          title="调整配色，不消耗生成次数"
-                          aria-label="调整配色"
-                        >
-                          <BgColorsOutlined />
-                        </button>
-                        {p.status === "needs_review" && <span className="pf-badge-warn">待重生成</span>}
-                      </div>
+                          <button
+                            type="button"
+                            className="pf-theme-chip"
+                            onClick={() => setThemeTarget(p)}
+                            title="调整配色，不消耗生成次数"
+                            aria-label="调整配色"
+                          >
+                            <BgColorsOutlined />
+                          </button>
+                          {p.status === "needs_review" && <span className="pf-badge-warn">待重生成</span>}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <Space wrap className="pf-persona-tags">
@@ -235,32 +284,20 @@ export default function PersonasPage() {
         )}
       </div>
 
-      <Modal
-        title="重新生成人格"
+      <PersonaBriefModal
         open={!!regenTarget}
-        onOk={regenerate}
+        mode="rebuild"
+        initial={{
+          tags: regenTarget?.keywords?.tags || [],
+          free_text: regenTarget?.keywords?.free_text || "",
+          name: regenTarget?.name || "",
+        }}
+        rebuildTargetId={regenTarget?.id}
+        rebuildName={regenTarget?.name}
+        defaultTarget="overwrite"
         onCancel={() => setRegenTarget(null)}
-        confirmLoading={regenLoading}
-        okText="重新生成"
-      >
-        {regenTarget && (
-          <>
-            <Typography.Paragraph type="secondary">
-              修改限定词后，工程师 AI 将重新生成人设与页面规格，并重放建造揭晓。
-            </Typography.Paragraph>
-            <NameField
-              value={regenTarget.draft.name}
-              label="角色名字"
-              hint="已填的是当前名字；清空则让工程师 AI 重新起名"
-              onChange={(name) => setRegenTarget({ ...regenTarget, draft: { ...regenTarget.draft, name } })}
-            />
-            <TagEditor
-              value={regenTarget.draft}
-              onChange={(draft) => setRegenTarget({ ...regenTarget, draft })}
-            />
-          </>
-        )}
-      </Modal>
+        onConfirm={goBuild}
+      />
 
       <Modal
         title="改个名字"
@@ -307,6 +344,18 @@ export default function PersonasPage() {
         mode="create"
         onCancel={() => setCreateOpen(false)}
         onConfirm={goBuild}
+      />
+
+      <ArchivedHistoryModal
+        open={!!historyTarget}
+        persona={historyTarget}
+        onClose={() => setHistoryTarget(null)}
+      />
+
+      <ImportModal
+        open={importOpen}
+        onCancel={() => setImportOpen(false)}
+        onDone={() => { setImportOpen(false); setScope("active"); load(); }}
       />
     </div>
   );

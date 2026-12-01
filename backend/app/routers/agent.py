@@ -28,7 +28,7 @@ from ..pipeline.presets import enrich_brief, scene_of
 from ..quota import check_quota, consume_quota, log_llm_call
 from ..scenes import scene_of as account_scene
 from ..schemas import AgentBuildIn, SpecModel
-from .personas import _detail, _owned, _utcnow
+from .personas import _detail, _owned, _utcnow, ensure_active
 
 router = APIRouter(prefix="/agent", tags=["agent"], dependencies=[Depends(get_current_user)])
 
@@ -87,8 +87,11 @@ async def build_with_agent(
 
         result: Dict[str, Any] | None = None
         try:
+            from ..private_corpus import entries_of as corpus_entries
+
             async for event, data in run_agent(
-                engineer, brief, persona_adapter=persona, user_query=body.user_query
+                engineer, brief, persona_adapter=persona, user_query=body.user_query,
+                private_entries=corpus_entries(conn, user["id"]),
             ):
                 if event == "result":
                     result = data
@@ -142,7 +145,7 @@ async def build_with_agent(
             if target:
                 # 覆盖重建：先校验归属（非本人 404），再只换规格/限定词/状态，
                 # 保留 id、scene_id、created_at、会话与消息。主页面落点不变。
-                _owned(conn, target, user["id"])
+                ensure_active(_owned(conn, target, user["id"]))
                 pid = target
                 row["updated_at"] = now
                 sets = ", ".join(f"{k}=?" for k in row)

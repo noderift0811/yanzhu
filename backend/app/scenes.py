@@ -73,7 +73,34 @@ def can_switch(user: sqlite3.Row) -> Tuple[bool, Optional[str]]:
     return _now() >= _parse(nxt), nxt
 
 
-def scene_profile(user: sqlite3.Row) -> Dict[str, Any]:
+def undo_state(user: sqlite3.Row, conn: Optional[sqlite3.Connection] = None) -> Dict[str, Any]:
+    """查询 24h 反悔窗口：普通账号最近一次切换后 24h 内可用一次，demo 豁免关闭。
+
+    不修改任何状态，供 /auth/me 展示按钮。反悔本身走 undo_scene。
+    """
+    out = {"can_undo": False, "undo_from": None, "undo_until": None}
+    if is_demo(user) or not conn:
+        return out
+    row = conn.execute(
+        "SELECT * FROM scene_switches WHERE user_id=? AND undone_at IS NULL"
+        " ORDER BY switched_at DESC, id DESC LIMIT 1",
+        (user["id"],),
+    ).fetchone()
+    if row is None or row["to_scene"] != scene_of(user):
+        return out
+    until = _parse(row["switched_at"]) + timedelta(hours=24)
+    if _now() >= until:
+        return out
+    return {
+        "can_undo": True,
+        "undo_from": row["from_scene"],
+        "undo_until": _iso(until),
+    }
+
+
+def scene_profile(
+    user: sqlite3.Row, conn: Optional[sqlite3.Connection] = None
+) -> Dict[str, Any]:
     """给 /auth/me 的场景视图：前端据此决定是否强制进引导页、按钮是否可点。"""
     scene_id = scene_of(user)
     ok, nxt = can_switch(user)
@@ -87,7 +114,44 @@ def scene_profile(user: sqlite3.Row) -> Dict[str, Any]:
         "next_switch_at": nxt,
         "is_demo": is_demo(user),
         "cooldown_days": get_settings().scene_switch_cooldown_days,
+        **undo_state(user, conn),
     }
+
+
+def undo_scene(conn: sqlite3.Connection, user: sqlite3.Row) -> Dict[str, Any]:
+    """24h 内反悔一次：回到切换前的场景，恢复那次归档的人格。
+
+    不重置 scene_changed_at——反悔不是新的切换，冷却仍按上次切换时刻算，
+    否则「切换→反悔→再切」就能绕过 30 天锁。demo 账号禁用。
+    """
+    if is_demo(user):
+        raise ApiError(409, "UNDO_DEMO", "演示账号可随时切换场景，无需反悔")
+    st = undo_state(user, conn)
+    if not st["can_undo"]:
+        raise ApiError(409, "UNDO_EXPIRED", "24 小时反悔窗口已过或没有可反悔的切换")
+    row = conn.execute(
+        "SELECT * FROM scene_switches WHERE user_id=? AND undone_at IS NULL"
+        " ORDER BY switched_at DESC, id DESC LIMIT 1",
+        (user["id"],),
+    ).fetchone()
+    now = _iso(_now())
+    # 只恢复这次切换归档的人格：按归档时刻 + 来源场景双重匹配，
+    # 不碰更早的归档（那是用户主动换场景留下的历史）
+    restored = conn.execute(
+        "UPDATE personas SET status='active', updated_at=?"
+        " WHERE user_id=? AND status='archived' AND scene_id=? AND updated_at=?",
+        (now, user["id"], row["from_scene"], row["switched_at"]),
+    ).rowcount
+    conn.execute(
+        "UPDATE users SET primary_scene=? WHERE id=?", (row["from_scene"], user["id"])
+    )
+    conn.execute(
+        "UPDATE scene_switches SET undone_at=? WHERE id=?", (now, row["id"])
+    )
+    fresh = conn.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
+    out = scene_profile(fresh, conn)
+    out.update({"undone": True, "restored_personas": restored or 0})
+    return out
 
 
 def choose_scene(conn: sqlite3.Connection, user: sqlite3.Row, scene: str, confirm: bool) -> Dict[str, Any]:
@@ -126,10 +190,19 @@ def choose_scene(conn: sqlite3.Connection, user: sqlite3.Row, scene: str, confir
         )
 
     if current != scene:
+        now = _iso(_now())
         conn.execute(
             "UPDATE users SET primary_scene=?, scene_changed_at=? WHERE id=?",
-            (scene, _iso(_now()), user["id"]),
+            (scene, now, user["id"]),
         )
+        # 24h 反悔的凭据：只记「有来源场景」的真实切换，首次选择不算切换、没有可回退的目标。
+        # 演示账号也记（但 undo 接口对 demo 关闭，因为它本就能随时连切）。
+        if current:
+            conn.execute(
+                "INSERT INTO scene_switches (user_id, from_scene, to_scene, switched_at, undone_at)"
+                " VALUES (?,?,?,?,NULL)",
+                (user["id"], current, scene, now),
+            )
 
     fresh = conn.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
     out = scene_profile(fresh)

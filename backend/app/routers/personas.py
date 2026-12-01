@@ -16,7 +16,7 @@ from ..llm.registry import get_adapter
 from ..pipeline.assemble import spec_columns
 from ..pipeline.brief import normalize_brief
 from ..pipeline.guard import inject_safety
-from ..pipeline.presets import enrich_brief, has_scene
+from ..pipeline.presets import enrich_brief, has_scene, PRESET_BY_ID
 from ..scenes import scene_of
 from ..pipeline.engineer_prompt import SKELETONS
 from ..pipeline.skeleton_presets import SKELETON_PRESETS
@@ -43,13 +43,17 @@ def _avatar_of(spec: Dict[str, Any]) -> Dict[str, Any]:
 
 def _summary(row: sqlite3.Row) -> Dict[str, Any]:
     spec = json.loads(row["spec_json"])
+    scene_id = row["scene_id"] if "scene_id" in row.keys() else "free"
     return {
         "id": row["id"],
         "name": row["name"],
         "avatar": _avatar_of(spec),
         "skeleton_id": row["skeleton_id"],
         "skeleton_name": _SKELETON_NAMES.get(row["skeleton_id"], row["skeleton_id"]),
-        "scene_id": row["scene_id"] if "scene_id" in row.keys() else "free",
+        "scene_id": scene_id,
+        "scene_name": (PRESET_BY_ID.get(scene_id) or {}).get("name", "自由创作"),
+        # 归档时间取 updated_at：scenes.py 归档时只更新这一列，是唯一的归档时刻
+        "archived_at": row["updated_at"] if row["status"] == "archived" else None,
         "theme": json.loads(row["theme_json"]),
         # 卡片上要显示限定词标签、重新生成要回填标签，列表接口必须带上 keywords
         "keywords": json.loads(row["keywords_json"]),
@@ -79,6 +83,16 @@ def _owned(conn: sqlite3.Connection, persona_id: str, user_id: str) -> sqlite3.R
     if row is None:
         raise ApiError(404, "PERSONA_NOT_FOUND", "人格不存在")
     return row
+
+
+def ensure_active(persona: sqlite3.Row) -> None:
+    """归档人格是只读历史资产：能看、能导出、能删除，但不能再产生新内容。
+
+    切换场景时旧人格只是 status 改成 archived，会话与消息都还在。
+    若放任写入，用户在归档页看到的历史会悄悄长出新消息，与「回看」语义冲突。
+    """
+    if persona["status"] == "archived":
+        raise ApiError(409, "PERSONA_ARCHIVED", "这个人格已归档，只能回看历史对话")
 
 
 def _apply_forced_name(spec: SpecModel, name: str) -> SpecModel:
@@ -142,21 +156,43 @@ async def _run_pipeline(
 
 @router.get("")
 def list_personas(
+    scope: str = "active",
     user: sqlite3.Row = Depends(get_current_user),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Dict[str, Any]:
-    rows = conn.execute(
-        "SELECT * FROM personas WHERE user_id=? AND status!='archived' ORDER BY created_at DESC",
-        (user["id"],),
-    ).fetchall()
+    """scope=active 是当前场景可用人格，scope=archived 是切换场景留下的只读历史。
+
+    两种计数都随每次响应回传，前端 Tab 不必再各发一次请求。
+    """
+    if scope not in ("active", "archived"):
+        raise ApiError(400, "INVALID_SCOPE", "scope 只能是 active 或 archived")
+    primary = user["primary_persona_id"]
     archived = conn.execute(
         "SELECT COUNT(*) c FROM personas WHERE user_id=? AND status='archived'", (user["id"],)
     ).fetchone()["c"]
-    primary = user["primary_persona_id"]
+    active = conn.execute(
+        "SELECT COUNT(*) c FROM personas WHERE user_id=? AND status!='archived'", (user["id"],)
+    ).fetchone()["c"]
+    if scope == "archived":
+        rows = conn.execute(
+            "SELECT * FROM personas WHERE user_id=? AND status='archived' ORDER BY updated_at DESC",
+            (user["id"],),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM personas WHERE user_id=? AND status!='archived' ORDER BY created_at DESC",
+            (user["id"],),
+        ).fetchall()
     items = [_summary(r) for r in rows]
     for it in items:
-        it["is_primary"] = it["id"] == primary
-    return {"items": items, "primary_persona_id": primary, "archived_count": archived}
+        it["is_primary"] = scope == "active" and it["id"] == primary
+    return {
+        "items": items,
+        "scope": scope,
+        "primary_persona_id": primary,
+        "active_count": active,
+        "archived_count": archived,
+    }
 
 
 @router.post("", status_code=201)
@@ -208,6 +244,7 @@ def patch_persona(
 ) -> Dict[str, Any]:
     """局部更新：改名 / 改主题 / 换骨架。全程不调 LLM、不耗生成配额。"""
     row = _owned(conn, persona_id, user["id"])
+    ensure_active(row)
     updates: Dict[str, Any] = {}
     spec = json.loads(row["spec_json"])
     spec_touched = False
@@ -333,7 +370,7 @@ async def regenerate_persona(
     user: sqlite3.Row = Depends(get_current_user),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Dict[str, Any]:
-    _owned(conn, persona_id, user["id"])
+    ensure_active(_owned(conn, persona_id, user["id"]))
     check_quota(conn, user, "gen")
     if not body.tags and not body.free_text.strip():
         raise ApiError(400, "EMPTY_BRIEF", "请至少选择一个标签或填写描述")

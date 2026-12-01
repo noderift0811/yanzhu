@@ -37,9 +37,14 @@ export const authStore = {
 // 令牌走自定义头而不是 Authorization：公网分享时隧道会挂 HTTP Basic 认证，
 // Basic 与 Bearer 共用 Authorization 会互相挤掉，导致所有接口 401。
 const TOKEN_HEADER = "X-Yanzhu-Token";
+const TZ_HEADER = "X-TZ-Offset";
+
+// JS getTimezoneOffset() = UTC - 本地（东八区返回 -480）；后端要的是本地 - UTC，故取反。
+// 进程启动时算一次即可：浏览器会话中时区不会变，避免每条请求都 new Date()。
+const TZ_OFFSET = String(-new Date().getTimezoneOffset());
 
 async function raw(path, { method = "GET", body, auth = true } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const headers = { "Content-Type": "application/json", [TZ_HEADER]: TZ_OFFSET };
   if (auth && accessToken) headers[TOKEN_HEADER] = accessToken;
   const res = await fetch(`/api${path}`, {
     method,
@@ -103,7 +108,7 @@ export async function request(path, opts = {}, retried = false) {
 export async function streamSSE(path, { method = "POST", body, onEvent }) {
   if (!accessToken && refreshToken) await tryRefresh();
   const doFetch = async (retried) => {
-    const headers = { "Content-Type": "application/json" };
+    const headers = { "Content-Type": "application/json", [TZ_HEADER]: TZ_OFFSET };
     if (authStore.access) headers[TOKEN_HEADER] = authStore.access;
     const res = await fetch(`/api${path}`, {
       method,

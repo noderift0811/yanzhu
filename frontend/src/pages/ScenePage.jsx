@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Card, Modal, Tag, Typography, message } from "antd";
 import { useNavigate } from "react-router-dom";
 import { request } from "../lib/api.js";
-import { chooseScene, formatSwitchAt, useMe } from "../lib/me.js";
+import { chooseScene, formatSwitchAt, undoScene, useMe } from "../lib/me.js";
 
 // 选场景 / 换场景。两个状态共用一页：
 // - 没选过 = 引导（不可跳过，一次选定 30 天内可改一次）
@@ -51,7 +51,7 @@ export default function ScenePage() {
       setPending(null);
       message.success(
         data.switched
-          ? `已切换到「${data.scene_name}」，原场景的 ${data.archived_personas} 个人格已归档`
+          ? `已切换到「${data.scene_name}」，原场景的 ${data.archived_personas} 个人格已归档，可在人格库「已归档」回看`
           : `已选定「${data.scene_name}」`
       );
       navigate("/", { replace: true });
@@ -126,6 +126,28 @@ export default function ScenePage() {
             选定后会直接进入工作台；想改主意只有一个入口——本页。
           </Typography.Paragraph>
         )}
+        {chosen && me?.can_undo && (
+          <div className="pf-scene-undo">
+            <span>
+              刚切到「{me?.scene_name}」不到 24 小时，可以反悔一次，回到「
+              {items.find((p) => p.id === me?.undo_from)?.name || "原场景"}
+              」，刚归档的人格会一起恢复。
+            </span>
+            <Button
+              size="small"
+              onClick={async () => {
+                try {
+                  const d = await undoScene();
+                  message.success(`已反悔，回到「${d.scene_name}」，恢复了 ${d.restored_personas} 个人格`);
+                } catch (e) {
+                  message.error(e.message);
+                }
+              }}
+            >
+              反悔这次切换
+            </Button>
+          </div>
+        )}
         {chosen && (
           <Button className="pf-scene-back" onClick={() => navigate("/", { replace: true })}>
             返回工作台
@@ -145,7 +167,7 @@ export default function ScenePage() {
         {pending?.isSwitch ? (
           <>
             <p>
-              当前场景「{me?.scene_name}」下的所有人格会归档为只读，不会删除，但不再出现在列表里。
+              当前场景「{me?.scene_name}」下的所有人格会归档为只读，不会删除；它们从当前列表移出，收进人格库的「已归档」，随时能回看历史对话、导出记录。
             </p>
             <p className="pf-scene-modal-warn">
               切换后 30 天内不能再改（演示账号除外）。

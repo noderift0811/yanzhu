@@ -5,6 +5,7 @@ import zhCN from "antd/locale/zh_CN";
 import "antd/dist/reset.css";
 import App from "./App.jsx";
 import "./styles/theme.css";
+import "./styles/mobile-safe.css"; // 移动端浮层安全区，须在浮层样式之后引入
 import "./styles/skeletons.css";
 import "./styles/skeletons-extra.css";
 import "./styles/picker.css";

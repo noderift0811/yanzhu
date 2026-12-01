@@ -135,6 +135,22 @@
   font-size: 12px;
 }
 
+.pf-scene-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--yz-seal);
+  border-radius: 6px;
+  background: var(--yz-card);
+  color: var(--yz-ink-2);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
 .pf-scene-back {
   margin-top: 18px;
 }

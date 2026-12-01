@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Spin } from "antd";
 import { bootstrapAuth } from "./lib/api.js";
-import { loadMe, useMe } from "./lib/me.js";
+import { loadMe, getMe, useMe } from "./lib/me.js";
 import LoginPage from "./pages/LoginPage.jsx";
 import AssistantFab from "./components/AssistantFab.jsx";
 
@@ -63,7 +63,11 @@ function Landing() {
 
 // allowNoScene：只有 /scene 自己要用，否则「还没选场景」会被自己无限重定向
 function Guard({ children, allowNoScene = false }) {
-  const [state, setState] = useState({ ready: false, ok: false });
+  // 站内跳转时 me 已在缓存里：直接放行、后台静默刷新；只有硬刷新（缓存为空）才等 Boot。
+  // 之前每次路由挂载都 loadMe(true) 并挡一层「正在恢复会话」，从五步施工跳到专属页面
+  // 会闪一次全屏白加载——而那一刀恰好是「交付」的时刻，最不该看起来像在恢复会话。
+  const cached = getMe();
+  const [state, setState] = useState({ ready: !!cached, ok: !!cached });
   const me = useMe();
 
   useEffect(() => {

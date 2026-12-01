@@ -15,11 +15,15 @@ from ..db import get_db
 from ..deps import get_current_user
 from ..errors import ApiError
 from ..llm.registry import get_adapter
+from ..memory import memory_clause, record_fact
+from ..pipeline.guard import scan as guard_scan
 from ..pets import load_pet, pet_clause
 from ..quota import check_quota, consume_quota, log_llm_call
 from ..scenes import tone_clause, tone_of
 from ..schemas import ConversationCreateIn, MessageCreateIn
 from ..suggestions import generate_suggestions
+from ..titles import DEFAULT_TITLE, auto_title
+from .personas import ensure_active
 
 router = APIRouter(tags=["chat"], dependencies=[Depends(get_current_user)])
 
@@ -57,13 +61,17 @@ def _message_dict(row: sqlite3.Row) -> Dict[str, Any]:
 
 
 def _compose_system_prompt(conn: sqlite3.Connection, persona: sqlite3.Row, user: sqlite3.Row) -> str:
-    """生成期 system_prompt + 运行时语气 + 宠物状态。三块都只拼接，不重写人设。
+    """生成期 system_prompt + 长期记忆 + 宠物状态 + 运行时语气。只拼接，不重写人设。
 
-    语气与宠物状态都在对话时现算：点开关 / 喂宠物立刻生效，不重跑工程师模型、
-    不耗生成配额。宠物状态放在语气之前，让语气修饰整个表达（包括提到宠物时）。
+    长期记忆按 persona 维度（跨会话），宠物与语气都在对话时现算：
+    点开关 / 喂宠物 / 删记忆卡立刻生效，不重跑工程师模型、不耗生成配额。
+    顺序：记忆放最前（背景事实），宠物其次，语气最后修饰整个表达。
     """
     spec = json.loads(persona["spec_json"])
     pieces = [spec["system_prompt"]]
+    memory = memory_clause(conn, persona["id"])
+    if memory:
+        pieces.append(memory)
     pet = pet_clause(load_pet(conn, persona["id"]))
     if pet:
         pieces.append(pet)
@@ -72,6 +80,117 @@ def _compose_system_prompt(conn: sqlite3.Connection, persona: sqlite3.Row, user:
     if any(tone.values()) and clause:
         pieces.append(clause)
     return "\n".join(pieces)
+
+
+def _sse(event: str, data: Dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _chat_context(
+    conn: sqlite3.Connection, conversation_id: str, persona: sqlite3.Row, user: sqlite3.Row
+) -> List[Dict[str, str]]:
+    """system_prompt + 最近 N 条历史。发送与重生成共用，避免两处窗口口径漂移。"""
+    s = get_settings()
+    history = conn.execute(
+        "SELECT role, content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT ?",
+        (conversation_id, s.chat_history_window),
+    ).fetchall()
+    messages = [{"role": "system", "content": _compose_system_prompt(conn, persona, user)}]
+    messages += [{"role": h["role"], "content": h["content"]} for h in reversed(history)]
+    return messages
+
+
+def _apply_auto_title(conn: sqlite3.Connection, conv: sqlite3.Row, content: str) -> Optional[str]:
+    """首条用户消息落地时把「新会话」换成首句标题；已有标题一律不动。"""
+    if conv["title"] != DEFAULT_TITLE:
+        return None
+    title = auto_title(content)
+    if title == DEFAULT_TITLE:
+        return None
+    conn.execute("UPDATE conversations SET title=? WHERE id=?", (title, conv["id"]))
+    return title
+
+
+def _reply_events(
+    *, conn, conversation_id, user, persona, adapter, messages,
+    meta_extra: Dict[str, Any], last_user: str, on_error=None,
+):
+    """SSE 序列 meta → token* → done → suggestions，发送与重生成共用。
+
+    差异只在 meta 内容与失败回滚语义（on_error）。tone_of 必须在生成器内部现取：
+    早期版本在生成器里引用外层局部变量，抽函数后变量删除导致首帧 NameError，
+    前端永久卡在加载态。
+    """
+    started = time.monotonic()
+
+    async def event_gen():
+        yield _sse("meta", {**meta_extra, "tone": tone_of(user)})
+        # 危机兜底：只扫用户输入（流式输出中间态易误判，不扫），命中即推资源卡。
+        # 复用生成期同一套 guard.scan（含否定语境豁免），生命安全不赌模型这次是否吐对字。
+        # 放在 token 之前，卡片随回复一起出现；失败回滚也不影响这条资源信息。
+        try:
+            report = guard_scan(last_user)
+            if "crisis_expression" in report.flags:
+                yield _sse("safety_card", {
+                    "resources": report.resources,
+                    "summary": report.summary,
+                })
+        except Exception:  # noqa: BLE001 - 护栏兜底出问题绝不能打断对话
+            pass
+        chunks: List[str] = []
+        try:
+            async for delta in adapter.chat_stream(messages):
+                if not delta:
+                    continue
+                chunks.append(delta)
+                yield _sse("token", {"text": delta})
+        except Exception as e:  # noqa: BLE001 - 上游错误以 error 事件送达
+            log_llm_call(conn, user["id"], "persona", adapter.name, adapter.cfg.model, int((time.monotonic() - started) * 1000), "error", str(e))
+            if on_error:
+                on_error()
+            yield _sse("error", {"message": f"人格 AI 调用失败: {e}"})
+            return
+
+        reply = "".join(chunks).strip() or "……"
+        log_llm_call(conn, user["id"], "persona", adapter.name, adapter.cfg.model, int((time.monotonic() - started) * 1000), "ok", "")
+        tokens = max(1, len(reply) // 2)
+        now2 = _utcnow()
+        cur2 = conn.execute(
+            "INSERT INTO messages (conversation_id, role, content, tokens, created_at) VALUES (?,?,?,?,?)",
+            (conversation_id, "assistant", reply, tokens, now2),
+        )
+        conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now2, conversation_id))
+        consume_quota(conn, user["id"], "chat")
+        fresh = conn.execute("SELECT quota_chat_used, quota_chat_daily FROM users WHERE id=?", (user["id"],)).fetchone()
+        yield _sse("done", {
+            "assistant_message": {"id": cur2.lastrowid, "role": "assistant", "content": reply, "tokens": tokens, "created_at": now2},
+            "quota": {"chat_used": fresh["quota_chat_used"], "chat_daily": fresh["quota_chat_daily"]},
+        })
+
+        # 追问建议：done 之后再发，主回复不被拖慢；不耗用户对话配额。
+        try:
+            spec = json.loads(persona["spec_json"])
+            questions = await generate_suggestions(
+                adapter,
+                name=spec.get("name") or "伙伴",
+                last_user=last_user,
+                reply=reply,
+                scene=persona["scene_id"] or "",
+            )
+            log_llm_call(conn, user["id"], "suggest", adapter.name, adapter.cfg.model, 0, "ok", "")
+            yield _sse("suggestions", {"questions": questions})
+        except Exception:  # noqa: BLE001 - 追问失败不该影响已完成的回复
+            pass
+
+    return event_gen()
+
+
+def _streaming_response(event_gen) -> StreamingResponse:
+    return StreamingResponse(
+        event_gen,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/personas/{persona_id}/conversations")
@@ -106,6 +225,7 @@ def create_conversation(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> Dict[str, Any]:
     persona = _owned_persona(conn, user["id"], persona_id)
+    ensure_active(persona)
     cid, now = str(uuid.uuid4()), _utcnow()
     title = (body.title or "").strip() or "新会话"
     conn.execute(
@@ -166,6 +286,7 @@ async def send_message_stream(
     """M1：SSE 流式。事件序列 meta → token* → done；失败时 error（并回滚用户消息，与 M0 语义一致）。"""
     conv = _owned_conversation(conn, user["id"], conversation_id)
     persona = _owned_persona(conn, user["id"], conv["persona_id"])
+    ensure_active(persona)
     check_quota(conn, user, "chat")
 
     now = _utcnow()
@@ -174,90 +295,28 @@ async def send_message_stream(
         (conversation_id, "user", body.content, 0, now),
     )
     user_msg = {"id": cur.lastrowid, "role": "user", "content": body.content, "tokens": 0, "created_at": now}
-
-    s = get_settings()
-    history = conn.execute(
-        "SELECT role, content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT ?",
-        (conversation_id, s.chat_history_window),
-    ).fetchall()
-    system_prompt = _compose_system_prompt(conn, persona, user)
-    messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
-    messages += [{"role": h["role"], "content": h["content"]} for h in reversed(history)]
-
+    title = _apply_auto_title(conn, conv, body.content)
+    record_fact(conn, persona["id"], body.content)  # 长期记忆：关键背景跨会话记住，不耗配额
+    messages = _chat_context(conn, conversation_id, persona, user)
     adapter = get_adapter("persona")
-    started = time.monotonic()
 
-    async def event_gen():
-        def sse(event: str, data: Dict[str, Any]) -> str:
-            return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+    def rollback() -> None:
+        # 失败时用户消息不该留在库里；首句标题随消息一起撤销，等下次成功再定。
+        conn.execute("DELETE FROM messages WHERE id=?", (user_msg["id"],))
+        if title:
+            conn.execute("UPDATE conversations SET title=? WHERE id=?", (DEFAULT_TITLE, conv["id"]))
 
-        # 语气状态属于账号级运行时数据，在这里现取。之前从外层作用域引用 tone，
-        # 抽 _compose_system_prompt 后该局部变量被删，导致 async generator 首帧 NameError，
-        # SSE 只建立连接却零事件，前端永久卡在加载态。
-        yield sse("meta", {"user_message": user_msg, "tone": tone_of(user)})
-        chunks: List[str] = []
-        try:
-            async for delta in adapter.chat_stream(messages):
-                if not delta:
-                    continue
-                chunks.append(delta)
-                yield sse("token", {"text": delta})
-        except Exception as e:  # noqa: BLE001 - 上游错误以 error 事件送达，并回滚用户消息
-            log_llm_call(conn, user["id"], "persona", adapter.name, adapter.cfg.model, int((time.monotonic() - started) * 1000), "error", str(e))
-            conn.execute("DELETE FROM messages WHERE id=?", (user_msg["id"],))
-            yield sse("error", {"message": f"人格 AI 调用失败: {e}"})
-            return
-
-        reply = "".join(chunks).strip() or "……"
-        log_llm_call(conn, user["id"], "persona", adapter.name, adapter.cfg.model, int((time.monotonic() - started) * 1000), "ok", "")
-        tokens = max(1, len(reply) // 2)
-        now2 = _utcnow()
-        cur2 = conn.execute(
-            "INSERT INTO messages (conversation_id, role, content, tokens, created_at) VALUES (?,?,?,?,?)",
-            (conversation_id, "assistant", reply, tokens, now2),
-        )
-        conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now2, conversation_id))
-        consume_quota(conn, user["id"], "chat")
-        fresh = conn.execute("SELECT quota_chat_used, quota_chat_daily FROM users WHERE id=?", (user["id"],)).fetchone()
-        yield sse(
-            "done",
-            {
-                "assistant_message": {
-                    "id": cur2.lastrowid,
-                    "role": "assistant",
-                    "content": reply,
-                    "tokens": tokens,
-                    "created_at": now2,
-                },
-                "quota": {
-                    "chat_used": fresh["quota_chat_used"],
-                    "chat_daily": fresh["quota_chat_daily"],
-                },
-            },
-        )
-
-        # 追问建议：豆包式"接着聊"按钮。done 之后再发，主回复不被拖慢；
-        # 这是增值体验，不耗用户对话配额，只记一条 decorate 类日志用于观测。
-        try:
-            spec = json.loads(persona["spec_json"])
-            name = spec.get("name") or "伙伴"
-            questions = await generate_suggestions(
-                adapter,
-                name=name,
-                last_user=body.content,
-                reply=reply,
-                scene=persona["scene_id"] or "",
-            )
-            log_llm_call(conn, user["id"], "suggest", adapter.name, adapter.cfg.model, 0, "ok", "")
-            yield sse("suggestions", {"questions": questions})
-        except Exception:  # noqa: BLE001 - 追问失败不该影响已完成的回复
-            pass
-
-    return StreamingResponse(
-        event_gen(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+    return _streaming_response(_reply_events(
+        conn=conn,
+        conversation_id=conversation_id,
+        user=user,
+        persona=persona,
+        adapter=adapter,
+        messages=messages,
+        meta_extra={"user_message": user_msg, "title": title},
+        last_user=body.content,
+        on_error=rollback,
+    ))
 
 
 @router.post("/conversations/{conversation_id}/messages")
@@ -270,6 +329,7 @@ async def send_message(
     """M0：非流式，整条返回。M1 升级点：改 SSE（chat_stream 逐 token 推送）。"""
     conv = _owned_conversation(conn, user["id"], conversation_id)
     persona = _owned_persona(conn, user["id"], conv["persona_id"])
+    ensure_active(persona)
     check_quota(conn, user, "chat")
 
     now = _utcnow()
@@ -278,16 +338,11 @@ async def send_message(
         (conversation_id, "user", body.content, 0, now),
     )
     user_msg = {"id": cur.lastrowid, "role": "user", "content": body.content, "tokens": 0, "created_at": now}
+    title = _apply_auto_title(conn, conv, body.content)
+    record_fact(conn, persona["id"], body.content)  # 长期记忆：关键背景跨会话记住，不耗配额
 
     # 上下文：system_prompt + 最近 N 条历史（含刚插入的用户消息）
-    s = get_settings()
-    history = conn.execute(
-        "SELECT role, content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT ?",
-        (conversation_id, s.chat_history_window),
-    ).fetchall()
-    system_prompt = _compose_system_prompt(conn, persona, user)
-    messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
-    messages += [{"role": h["role"], "content": h["content"]} for h in reversed(history)]
+    messages = _chat_context(conn, conversation_id, persona, user)
 
     adapter = get_adapter("persona")
     started = time.monotonic()
@@ -309,6 +364,7 @@ async def send_message(
     consume_quota(conn, user["id"], "chat")
     return {
         "user_message": user_msg,
+        "title": title,
         "assistant_message": {
             "id": cur2.lastrowid,
             "role": "assistant",
@@ -317,3 +373,55 @@ async def send_message(
             "created_at": now2,
         },
     }
+
+
+@router.post("/conversations/{conversation_id}/messages/regenerate")
+async def regenerate_message(
+    conversation_id: str,
+    user: sqlite3.Row = Depends(get_current_user),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> StreamingResponse:
+    """重新生成最后一条助手回复。
+
+    删除旧回复后用剩余历史重跑，因此模型看不到自己刚才说过的话；
+    不新增用户消息、不改会话标题。上游失败时把旧回复按原 id 插回，
+    避免「点一下重生成，失败后连原回复也没了」。
+    """
+    conv = _owned_conversation(conn, user["id"], conversation_id)
+    persona = _owned_persona(conn, user["id"], conv["persona_id"])
+    ensure_active(persona)
+    check_quota(conn, user, "chat")
+
+    last = conn.execute(
+        "SELECT * FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 1",
+        (conversation_id,),
+    ).fetchone()
+    has_user = conn.execute(
+        "SELECT 1 FROM messages WHERE conversation_id=? AND role='user' LIMIT 1",
+        (conversation_id,),
+    ).fetchone()
+    if last is None or last["role"] != "assistant" or has_user is None:
+        raise ApiError(409, "NO_REPLY_TO_REGENERATE", "当前没有可重新生成的回复")
+
+    conn.execute("DELETE FROM messages WHERE id=?", (last["id"],))
+    messages = _chat_context(conn, conversation_id, persona, user)
+    last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+    adapter = get_adapter("persona")
+
+    def restore() -> None:
+        conn.execute(
+            "INSERT INTO messages (id, conversation_id, role, content, tokens, created_at) VALUES (?,?,?,?,?,?)",
+            (last["id"], conversation_id, last["role"], last["content"], last["tokens"], last["created_at"]),
+        )
+
+    return _streaming_response(_reply_events(
+        conn=conn,
+        conversation_id=conversation_id,
+        user=user,
+        persona=persona,
+        adapter=adapter,
+        messages=messages,
+        meta_extra={"regenerate": True, "replaced_message_id": last["id"]},
+        last_user=last_user,
+        on_error=restore,
+    ))

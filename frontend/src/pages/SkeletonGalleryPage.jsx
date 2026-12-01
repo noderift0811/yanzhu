@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router-dom";
+import { Button } from "antd";
 import { SKELETON_IDS, SKELETON_NAMES, getSkeleton } from "../components/skeletons/index.js";
 import { useThemeVars } from "../hooks/useThemeVars.js";
 import "../styles/gallery.css";
@@ -48,7 +50,7 @@ const DEMO_SPEC = {
   },
 };
 
-function GalleryItem({ id }) {
+function GalleryItem({ id, onUse }) {
   const Skeleton = getSkeleton(id);
   const { style, className } = useThemeVars(DEMO_SPEC.theme);
   const persona = {
@@ -64,6 +66,9 @@ function GalleryItem({ id }) {
         <h2>
           {SKELETON_NAMES[id]} <code>{id}</code>
         </h2>
+        <Button size="small" type="link" onClick={() => onUse?.(id)}>
+          照这个风格新建 →
+        </Button>
       </header>
       <div className={`pf-chat gal-chat ${className}`} style={style}>
         <Skeleton persona={persona} messages={MESSAGES} sending={false} error={null} onSend={() => {}} />
@@ -73,17 +78,25 @@ function GalleryItem({ id }) {
 }
 
 export default function SkeletonGalleryPage() {
+  const navigate = useNavigate();
+  // 骨架最终由工程师 AI 依限定词生成，不能硬指定；这里把风格名带进新建弹窗，
+  // 作为 free_text 提示，让 AI 参考用户看中的风格，而不是绕过生成机制直接套壳。
+  const useStyle = (id) => navigate("/start", {
+    state: { styleHint: `界面风格偏「${SKELETON_NAMES[id]}」，参考它的视觉语言` },
+  });
+
   return (
     <div className="gal-page">
       <header className="gal-page-head">
         <h1>言筑 · 骨架画廊</h1>
         <p>
-          共 {SKELETON_IDS.length} 套。同一份 mock 对话、同一套主题 token，只换骨架 id。开发模式专用。
+          共 {SKELETON_IDS.length} 套。同一份 mock 对话、同一套主题 token，只换骨架 id。
+          看中哪套的风格，点「照这个风格新建」把偏好带进生成器。
         </p>
       </header>
       <div className="gal-list">
         {SKELETON_IDS.map((id) => (
-          <GalleryItem key={id} id={id} />
+          <GalleryItem key={id} id={id} onUse={useStyle} />
         ))}
       </div>
     </div>

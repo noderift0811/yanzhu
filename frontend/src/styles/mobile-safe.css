@@ -1,0 +1,58 @@
+/* 移动端浮层安全区：聊天页底部输入框是交互命脉，右下三块浮层不得压住它。
+   集中放在最后引入，覆盖 scene.css / pet-corner.css / decoration.css 的桌面定位。
+   <768px 时：自由摆件默认不显示（拖动是桌面玩法）、宠物角缩成小角标上移、
+   装修悬浮球上移并缩小、沉浸引导框让位。 */
+
+@media (max-width: 768px) {
+  /* 自由摆件：窄屏隐藏，避免绝对百分比定位压住消息气泡与输入框 */
+  .pf-deco-layer {
+    display: none !important;
+  }
+
+  /* 悬浮球上移到输入框上方，缩小以免挤占对话区 */
+  .pf-fab {
+    right: 14px !important;
+    bottom: 104px !important;
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  /* 宠物角缩到悬浮球左侧、同一安全高度；卡片向上弹不遮输入 */
+  .pf-pet-corner {
+    right: 60px !important;
+    bottom: 104px !important;
+  }
+  .pf-pet-chip {
+    padding: 5px 9px 5px 6px;
+  }
+  .pf-pet-chip-name {
+    font-size: 11px;
+  }
+  .pf-pet-card {
+    bottom: 46px !important;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+
+  /* 沉浸引导框：窄屏宽度收进视口、位置抬到浮层之上 */
+  .pf-imm-hint {
+    right: 12px !important;
+    bottom: 156px !important;
+    max-width: calc(100vw - 24px);
+  }
+
+  /* 消息操作条：触摸设备常显的规则已有，这里保证它不越出气泡 */
+  .pf-msg-actions {
+    right: 6px !important;
+  }
+}
+
+/* 极窄屏（<380px）进一步收拢：宠物角只留图标，给输入框让出整行 */
+@media (max-width: 380px) {
+  .pf-pet-chip-body {
+    display: none;
+  }
+  .pf-pet-corner {
+    right: 58px !important;
+  }
+}
