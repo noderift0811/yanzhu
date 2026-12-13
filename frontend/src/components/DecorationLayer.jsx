@@ -21,8 +21,9 @@ export const STICKER_GLYPHS = {
 };
 
 // 图案摆件的内联 SVG：不用图片、不用 emoji，深浅骨架下都用固定色，稳定清晰。
-function StickerGlyph({ glyph }) {
-  const common = { width: 42, height: 42, viewBox: "0 0 48 48", "aria-hidden": true };
+// size 可缩放：装修结果卡里的迷你预览复用同一套图形，只是画得更小。
+export function StickerGlyph({ glyph, size = 42 }) {
+  const common = { width: size, height: size, viewBox: "0 0 48 48", "aria-hidden": true };
   if (glyph === "star") {
     return <svg {...common}><path d="M24 4l5.6 12.2 13.4 1.6-9.9 9.1 2.7 13.2L24 34.4 12.2 40.1l2.7-13.2-9.9-9.1 13.4-1.6z" fill="#e0a458" stroke="#b97a2b" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
   }

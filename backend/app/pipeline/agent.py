@@ -17,6 +17,7 @@ import json
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
+from ..schemas import SpecModel
 from .knowledge import build_query, format_for_prompt
 from .presets import scene_of
 from .tools import call_tool, list_tools
@@ -128,7 +129,38 @@ async def _generate_runner(args: Dict[str, Any], ctx: Dict[str, Any]) -> Dict[st
     }
 
 
-RUNNERS = {"plan_generation": _plan_runner, "generate_spec": _generate_runner}
+async def _repair_runner(args: Dict[str, Any], ctx: Dict[str, Any]) -> Dict[str, Any]:
+    from .guard import GuardReport
+    from .validate import repair_spec
+
+    spec = SpecModel.model_validate(args.get("spec") or {})
+    report = GuardReport(
+        level=args.get("level", "normal"),
+        flags=list(args.get("flags") or []),
+        blocked=bool(args.get("blocked")),
+        summary=args.get("feedback") or "校验未通过",
+    )
+    repaired, needs_review, source = await repair_spec(
+        ctx["engineer_adapter"],
+        args.get("brief") or {},
+        spec,
+        report,
+        context=args.get("evidence") or [],
+        plan=args.get("plan") or {},
+    )
+    return {
+        "spec": repaired.model_dump(),
+        "needs_review": needs_review,
+        "source": "llm" if source == "llm" else "fallback",
+        "repair_note": source,
+        "adapter": ctx["engineer_adapter"].name,
+    }
+
+RUNNERS = {
+    "plan_generation": _plan_runner,
+    "generate_spec": _generate_runner,
+    "repair_spec": _repair_runner,
+}
 
 
 def _short_args(args: Dict[str, Any]) -> Dict[str, Any]:
@@ -161,6 +193,10 @@ def _tool_summary(name: str, result: Dict[str, Any]) -> str:
         return f"valid={result.get('valid')}；边界注入={result.get('safety_injected')}；{g.get('summary', '')}"
     if name == "fallback_spec":
         return "已构造确定性兜底 spec，标记 needs_review"
+    if name == "repair_spec":
+        source = result.get("source")
+        s = result.get("spec") or {}
+        return f"定向修复来源 {source}：{s.get('name', '')} / {s.get('skeleton_id', '')}"
     return "工具调用完成"
 
 
@@ -295,6 +331,48 @@ async def run_agent(
             valid=valid, safety_injected=val["result"].get("safety_injected"),
         )
 
+        repair_attempted = False
+        repair_result = None
+        if not valid and not needs_review:
+            repair_attempted = True
+            tr = time.monotonic()
+            yield "step", step_event(
+                s3, "running", "校验未通过，正在定向修复越界内容…",
+                tr, valid=False, repair_attempt=1,
+            )
+            rr, rev = await invoke("repair_spec", {
+                "brief": brief,
+                "spec": spec,
+                "evidence": evidence,
+                "plan": plan,
+                "feedback": output_guard.get("summary", ""),
+                "flags": output_guard.get("flags") or [],
+                "level": level,
+                "blocked": bool(output_guard.get("blocked")),
+            })
+            repair_result = rr["result"]
+            spec = repair_result["spec"]
+            needs_review = bool(repair_result.get("needs_review"))
+            yield "tool", rev
+
+            val2, vev2 = await invoke("validate_spec", {
+                "spec": spec, "level": level, "scene": scene_id,
+            })
+            spec = val2["result"]["spec"]
+            valid = bool(val2["result"].get("valid"))
+            output_guard = val2["result"]["guard"]
+            yield "tool", vev2
+            yield "guard", {
+                "phase": "output",
+                **{k: output_guard.get(k) for k in ("level", "flags", "resources", "summary", "blocked")},
+            }
+            yield "step", step_event(
+                s3, "done",
+                f"修复后复验：{vev2['summary']}",
+                tr, valid=valid, repair_attempt=1,
+                repair_source=repair_result.get("source"),
+            )
+
         # ---- 5 fallback ----
         s4 = STEPS[4]
         t4 = time.monotonic()
@@ -321,6 +399,13 @@ async def run_agent(
             "evidence": format_for_prompt(evidence),
             "input_guard": input_guard,
             "output_guard": output_guard,
+            "repair_attempted": repair_attempted,
+            "repair": {
+                "attempted": repair_attempted,
+                "source": repair_result.get("source") if repair_result else None,
+                "needs_review": bool(repair_result.get("needs_review")) if repair_result else False,
+                "note": repair_result.get("repair_note") if repair_result else None,
+            },
             "trace": trace,
             "tools_called": tools_called,
             "elapsed_ms": int((time.monotonic() - started) * 1000),

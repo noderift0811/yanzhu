@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sub,Microsoft YaHei,60,&H00F7F1E6,&H00F7F1E6,&H001A1613,&H64000000,-1,0,0,0,100,100,0.6,0,3,4,2,2,120,120,80,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.33,0:00:03.33,Sub,,0,0,0,,它不是什么都接，也不是什么都说。
+Dialogue: 0,0:00:03.83,0:00:06.09,Sub,,0,0,0,,越界的话，它不回避，也不说教。
+Dialogue: 0,0:00:06.42,0:00:08.35,Sub,,0,0,0,,把求助的方式，递到你手上。
+Dialogue: 0,0:00:08.42,0:00:11.59,Sub,,0,0,0,,不是甩一句「想开点」就完事。
+Dialogue: 0,0:00:12.57,0:00:14.27,Sub,,0,0,0,,还能把它整个带走。
+Dialogue: 0,0:00:14.37,0:00:16.72,Sub,,0,0,0,,它脑子里那套设定，也一并交给你。
+Dialogue: 0,0:00:16.75,0:00:19.15,Sub,,0,0,0,,说了什么、被什么约束，全都写着。
+Dialogue: 0,0:00:19.55,0:00:23.13,Sub,,0,0,0,,整个网站，也能存成一个文件。
+Dialogue: 0,0:00:26.39,0:00:29.59,Sub,,0,0,0,,双击就能打开，连字号都没变。
+Dialogue: 0,0:00:29.69,0:00:32.83,Sub,,0,0,0,,一路滚到底，页脚也还在。
+Dialogue: 0,0:00:33.43,0:00:34.75,Sub,,0,0,0,,不连服务器也能跑。

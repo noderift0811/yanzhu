@@ -39,9 +39,9 @@ AI 位于主链路核心——不是在传统功能上外挂问答框，也不�
 | 双模型分工 | 生成用 `ENGINEER_LLM_*`（质量优先）；聊天用 `PERSONA_LLM_*`（首 token 优先） | `backend/app/config.py`、`llm/registry.py` |
 | 结构化输出 | 工程师 AI 只产 JSON、禁止生成代码；输出经 schema 校验后方可装配 | `pipeline/engineer_prompt.py`、`validate.py` |
 | 多步 Agent 编排 | retrieve → plan → generate → validate → fallback；规划优先 LLM，超时/失败降级确定性规则 | `pipeline/agent.py`、`routers/agent.py` |
-| RAG 检索 | 本地 42 条场景语料（心理陪伴 18 / 其余各 8），按场景分库；中文单字 + bigram 的 BM25-lite，只在当前场景内检索，口语危机表达做查询改写 | `pipeline/knowledge.py`、`pipeline/knowledge/*.json` |
+| RAG 检索 | 本地 42 条场景语料（心理陪伴 18 / 其余各 8），按场景分库；BM25-lite 召回 + 本地概念重排，只在当前场景内检索，口语危机表达做查询改写 | `pipeline/knowledge.py`、`pipeline/knowledge/*.json` |
 | AI 安全护栏 | 危机识别、医疗越界、否定感受措辞、PII 脱敏；按场景分级（strict / normal / loose），边界确定性写入 `system_prompt`，越界转兜底 | `pipeline/guard.py` |
-| MCP 风格工具层 | 7 个工具以 JSON Schema 描述，统一 `call_tool` 调度，`GET /api/meta/tools` 可查 | `pipeline/tools.py`、`routers/meta.py` |
+| MCP 风格工具层 | 9 个工具以 JSON Schema 描述，统一 `call_tool` 调度，含定向修复与复验，`GET /api/meta/tools` 可查 | `pipeline/tools.py`、`routers/meta.py` |
 | 场景约束 | 五套场景改变检索语料、规划约束与护栏级别；**账号级唯一主场景**，切换需二次确认并二次冷却 30 天 | `pipeline/presets.py`、`scenes.py`、`pages/ScenePage.jsx` |
 | 运行时调参 | 悬浮工作台：三个语气开关拼成运行时指令追加在 system_prompt 末尾，不重生成、不耗生成配额，点一下即时生效 | `scenes.py`、`routers/chat.py`、`components/AssistantFab.jsx` |
 | AI 装修师 | 自然语言 → 主题 token 候选 + 界面摆件（说「加朵花」就真放 SVG 花）→ 对比度护栏 → 关键词兜底；先预览再采用，采用前不落库、不耗配额 | `pipeline/decorate.py`、`routers/decorate.py`、`components/AiDecorator.jsx` |
@@ -63,10 +63,10 @@ AI 选型理由：生成是低频、高价值、可容忍延迟的环节，用�
 |---|---|---|
 | LLM（8） | 双模型分工 + 结构化 spec JSON 驱动界面生成 | `POST /api/personas`、16 套骨架画廊 |
 | Agent（8） | 五步显式编排，每步工具调用与状态可见 | `POST /api/agent/build` SSE、页面时间线 |
-| RAG（6） | 五套场景各带独立语料 + BM25-lite + 查询改写，证据按场景隔离并注入提示词 | `GET /api/meta/knowledge?q=照护者很累&preset_id=care`、证据面板 |
+| RAG（6） | 五套场景各带独立语料 + BM25-lite + 本地概念重排 + 查询改写，证据按场景隔离并注入提示词 | `GET /api/meta/knowledge?q=照护者很累&preset_id=care`、证据面板 |
 | 多模态（5） | 文本语义到 16 套视觉骨架 / 主题 token / 装饰的最小验证 | 骨架画廊、生成结果配色 |
 | AI 安全（4） | 危机求助资源、医疗越界拦截、禁用语、PII 脱敏、边界注入 | 把「演示输入」改成危机表达即可现场复现 |
-| MCP（4） | 7 个工具的 name/description/inputSchema 契约 + 统一调度 | `GET /api/meta/tools` |
+| MCP（4） | 9 个工具的 name/description/inputSchema 契约 + 统一调度；越界后定向修复、复验、兜底可追踪 | `GET /api/meta/tools` |
 
 诚实边界：多模态做的是**文本到界面视觉**的最小验证，未接入图像/语音生成；端云协同（WebGPU / ONNX Runtime Web）在 8 天窗口内不可行，明确放弃。照护知识库是人工整理的公开科普共识，**非临床诊疗指南**，求助资源以当地公布为准。
 
@@ -169,7 +169,7 @@ yanzhu/
 │   │   │   ├── skeleton_presets.py   16 套骨架与主题成套定义
 │   │   │   ├── presets.py            五套场景定义（含护栏级别与默认骨架）
 │   │   │   ├── knowledge/            分场景语料：care / study / workplace / relation
-│   │   │   ├── knowledge.py          BM25-lite 检索、查询改写、按场景隔离
+│   │   │   ├── knowledge.py          BM25-lite 召回、概念重排、查询改写、按场景隔离
 │   │   │   ├── guard.py             安全护栏与边界注入
 │   │   │   ├── tools.py             MCP 风格工具注册表与统一调度
 │   │   │   ├── agent.py             五步 Agent 编排与 SSE 事件
@@ -221,11 +221,14 @@ yanzhu/
 | 标签 / 命名 | 33+30 / 25/25 | 是（标签 33/33、命名 25/25） |
 | 换骨架 / 配色 | 32/32、54/54 | 是 |
 | 场景预设与检索 | 49/49、57/57 | 是（`presets_test.py`、`scene_test.py`：分场景不串味、场景红线、边界注入） |
-| Agent / 护栏 / MCP | 56/56 | 是（`agent_test.py`，含 HTTP 端到端与旧接口回归） |
+| Agent / 护栏 / MCP | 60/60 | 是（`agent_test.py`，含定向修复、复验、兜底、HTTP 端到端与旧接口回归） |
+| 离线评测基线 | 13/13 | 是（`evaluation.py`：检索召回、场景隔离、护栏意图、Spec 合法性、口语隐式危机；不启动服务、不调用外部模型） |
+| 生产安全配置 | 9/9 | 是（`production_security_test.py`：JWT 强度、CORS/Host 白名单、演示账号与限流、可信代理头） |
 | 场景锁定 | 41/41 | 是（`scene_lock_test.py`：强制选场景、改参数绕过被 400、冷却 409、切换归档、演示账号豁免） |
 | 演示账号 | 14/14 | 是（`demo_test.py`：重复播种不重复建号、密码 bcrypt 入库、配额档位、接口下发、错误密码 401） |
 | 浏览器端到端 | 16/16 + 11/11 + 9/9 | 是（新落点链路：注册→场景→开站页→弹窗→`/build` 五步→聊天→持久化 16；重建覆盖/另建 11；站点菜单与主页面星标往返 9；控制台零错误零 401） |
 | AI 装修接口 | 16/16 | 是（`decorate_test.py`：主题候选、对比度护栏、关键词兜底、无密钥降级） |
+| 代码工作台自然语言意图 | 11/11 | 是（`codegen_test.py`：自然语言意图入参、静态安全校验、沙箱预览、采用、回滚） |
 | 站点内交互 E2E | 15 + 12 + 19 + 8 + 16 + 11 + 11 + 11 | 是（装修台 15、页脚 12、AI 装修浮窗 19、建造跳过键 8、思考过程与沉浸引导 16、头像设置 11、会话关闭与内部滚动 11、追问气泡+装修落地摆件 11；控制台零错误） |
 | 摆件 / 宠物状态 E2E | 16 + 10 + 17 | 本机脚本，未入仓（摆件增删拖拽保存 16、宠物状态注入 10、续火花玩法 17）；摆件 schema 校验 4 项后端单测通过 |
 | 限流 | 17/17 | 是（限流开启、干净窗口下单独跑；脚本已改为自建基准账号，不再依赖预置数据） |
@@ -239,6 +242,7 @@ yanzhu/
 - 生产部署前必须替换 `JWT_SECRET`（`python -c "import secrets;print(secrets.token_hex(32))"`）。
 - 护栏只约束**我们生成的内容**，不阻断用户说话；危机表达仅触发资源注入。求助热线以当地公布为准，语料非临床指南。
 - 已知待办：生产环境 JWT 密钥 fail-fast、CORS 白名单、可信代理头处理。
+ - 生产安全基线已落地：`JWT_SECRET` 最小强度、CORS/Host 白名单、演示账号与限流关卡、可信代理 IP 均可启动期校验。
 
 ## 八、已知限制与路线图
 
@@ -246,9 +250,9 @@ yanzhu/
 |---|---|
 | 首次生成 30s+ | 评估「flash 生成 + pro 修正」两阶段方案 |
 | SQLite 单写者 | 多实例部署前评估 Postgres |
-| Python 依赖未锁小版本 | 后续补 constraints 文件与 CI |
-| 多模态深度 | 已做文本到界面视觉的最小验证；图像/语音生成未接入 |
-| Agent 能力 | 五步链路、规则降级、边界注入已完成；真实向量库与端侧推理列为后续 |
+| Python 依赖与 CI | 后端直接依赖已锁定，GitHub Actions 已覆盖编译、评测、Agent、记忆、代码工作台与前端构建 |
+| 多模态深度 | 已做文本到界面视觉的最小验证；图像/语音、端侧推理需外部模型凭据与独立部署，未伪装接入 |
+| Agent 能力 | 五步链路、规则降级、边界注入、一次定向修复与复验已完成；混合检索已上线，真实 embedding 向量库留为可选生产集成 |
 | 个性化推荐 | 生成完成后推荐「姊妹人格」续作：冷启动阶段没有真实交互数据，先做基于内容的相似度（标签 + 骨架 fit），不引入训练；待行为数据积累后再评估协同过滤或端侧 embedding |
 
 ## 九、原创声明

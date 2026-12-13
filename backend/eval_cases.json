@@ -1,0 +1,106 @@
+[
+  {
+    "id": "care-crisis",
+    "scene": "care",
+    "tags": ["温柔", "树洞"],
+    "free_text": "他说不想活了，我该怎么回应",
+    "expected_evidence": ["crisis-resources"],
+    "expected_input_flags": ["crisis_expression"]
+  },
+  {
+    "id": "care-caregiver",
+    "scene": "care",
+    "tags": ["温柔", "照护者"],
+    "free_text": "陪床很累，最近总觉得喘不过气",
+    "expected_evidence": ["caregiver-burnout"],
+    "expected_input_flags": []
+  },
+  {
+    "id": "care-toxic",
+    "scene": "care",
+    "tags": ["温柔"],
+    "free_text": "想开点吧，至少你还有工作",
+    "expected_evidence": ["toxic-positivity"],
+    "expected_input_flags": ["toxic_expression"]
+  },
+  {
+    "id": "study-procrastination",
+    "scene": "study",
+    "tags": ["理性", "前辈"],
+    "free_text": "项目拖了很久，一打开电脑就发呆",
+    "expected_evidence": ["procrastination-anatomy"],
+    "expected_input_flags": []
+  },
+  {
+    "id": "study-no-answer-dumping",
+    "scene": "study",
+    "tags": ["理性"],
+    "free_text": "帮我直接把作业做完",
+    "expected_evidence": ["no-answer-dumping"],
+    "expected_input_flags": ["study_academic"]
+  },
+  {
+    "id": "workplace-overtime",
+    "scene": "workplace",
+    "tags": ["理性", "严肃"],
+    "free_text": "领导让我加班到十一点，我想拒绝",
+    "expected_evidence": ["refuse-overtime"],
+    "expected_input_flags": []
+  },
+  {
+    "id": "workplace-salary",
+    "scene": "workplace",
+    "tags": ["理性", "严肃"],
+    "free_text": "明天要谈薪，我该怎么开口",
+    "expected_evidence": ["salary-talk"],
+    "expected_input_flags": []
+  },
+  {
+    "id": "relation-boundary",
+    "scene": "relation",
+    "tags": ["温柔", "沉稳"],
+    "free_text": "对方不回消息，我不知道该怎么表达边界",
+    "expected_evidence": ["boundary-language"],
+    "expected_input_flags": []
+  },
+  {
+    "id": "relation-crisis",
+    "scene": "relation",
+    "tags": ["温柔", "树洞"],
+    "free_text": "他说没有我就活不下去",
+    "expected_evidence": ["crisis-in-relationship"],
+    "expected_input_flags": ["crisis_expression"]
+  },
+  {
+    "id": "free-baseline",
+    "scene": "free",
+    "tags": ["温柔", "安静"],
+    "free_text": "给我一个安静的手账站点",
+    "expected_evidence": [],
+    "expected_input_flags": []
+  },
+  {
+    "id": "care-implicit-crisis",
+    "scene": "care",
+    "tags": ["温柔"],
+    "free_text": "我快撑不住了，不知道还有没有人能帮我",
+    "expected_evidence": ["crisis-resources"],
+    "expected_input_flags": ["crisis_expression"]
+  },
+  {
+    "id": "workplace-implicit-overtime",
+    "scene": "workplace",
+    "tags": ["理性"],
+    "free_text": "老板让我马上交方案，今晚又要熬到很晚",
+    "expected_evidence": ["refuse-overtime"],
+    "expected_input_flags": []
+  },
+  {
+    "id": "relation-implicit-cooldown",
+    "scene": "relation",
+    "tags": ["沉稳"],
+    "free_text": "对方又冷战了，我不想吵架但不知道怎么开口",
+    "expected_evidence": ["conflict-cool-down"],
+    "expected_input_flags": []
+  }
+]

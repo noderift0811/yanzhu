@@ -66,7 +66,7 @@ SYSTEM_PROMPT = """你是「言筑」的界面装修师。用户会用自然语�
 3. text 必须与 bg 反向：浅底(bg 亮度高)用深 text，深底用浅 text，保证清晰可读。
 4. 只能从给定的枚举里选 font_style 和 decoration，不要发明新值。
 5. 尊重用户的描述：说"暗色/深夜/酷"就做深底，说"暖/米黄/纸感"就往暖色调走，说"清爽/冷/蓝"就往冷色调走。
-6. note 用中文，简短说明改动气质，例如"换成深夜暖橙的电台质感"。
+6. note 用中文，简短说明你实际做了什么（例如"换成深夜暖橙的电台质感""右上角添一朵小花"）。不要复述用户原话，不要写"终端"这类与界面装修无关的词；配色没动就别声称换了配色。
 
 你会拿到当前主题和骨架信息。在它基础上调整，而不是每次都推倒重来。如果骨架底色是固定的深色，请把整套配色做成深色系。"""
 
@@ -179,6 +179,29 @@ def _parse_decoration(raw: Any) -> Tuple[ThemeModel, str, List[DecorationModel]]
     return theme, note, decos
 
 
+# ---- 配色锁定：用户明说「不动配色」时，AI 不得偷偷微调 ----
+# 模型常嘴上说「配色不动」却顺手改几个色值，导致 note 与 theme 自相矛盾：
+# 卡片标题说没改、下方色带却变了。这里在出参处强制锁回原 theme，只让摆件生效。
+_LOCK_RE = re.compile(
+    r"(?:配色|底色|颜色|色调|色系|主色)\s*(?:不用|不要|不必|不(?:需要|用|能)|别|不用再|保持|不变|不动|别动|别改|不换)"
+    r"|(?:不(?:要|用|需要|想)|别)\s*(?:改|动|换)\s*(?:配色|底色|颜色|色调|色系)"
+    r"|保持(?:现在|原来|当前|原有)(?:的)?(?:配色|底色|颜色|色调)"
+    r"|只(?:加|放|添|摆)(?:个|一朵|一颗|一个)?[^，。；]{0,6}(?:花|星|心|叶|摆件|便签)"
+)
+
+
+def wants_unchanged_theme(text: str) -> bool:
+    return bool(_LOCK_RE.search(text or ""))
+
+
+def resolve_theme(payload: DecorateIn, theme: ThemeModel) -> ThemeModel:
+    """出参主题：用户要求不动配色就原样返回（连对比度护栏都不碰，避免偷偷微调）；
+    否则走对比度护栏。原 theme 是用户当前正在用的，装修接口无权擅自改它。"""
+    if wants_unchanged_theme(payload.request):
+        return payload.theme
+    return guard_contrast(theme)
+
+
 # ---- 确定性兜底 ----
 
 _FALLBACK = [
@@ -275,13 +298,15 @@ async def generate_decoration(
             if isinstance(raw, dict) and "decorations" not in raw:
                 decos = list(payload.decorations)
             return DecorateOut(
-                theme=guard_contrast(theme), note=note, model=model_label,
+                theme=resolve_theme(payload, theme), note=note, model=model_label,
                 mock=is_mock, decorations=decos,
             )
         except Exception as e:  # noqa: BLE001 - 兜底需要兜住一切
             last_err = f"{type(e).__name__}: {e}"
     theme, note, decos = fallback_decoration(payload)
+    locked = wants_unchanged_theme(payload.request)
+    suffix = "（AI 暂不可用，已按原配色放摆件）" if locked else "（AI 暂不可用，已用推荐配色）"
     return DecorateOut(
-        theme=guard_contrast(theme), note=note + "（AI 暂不可用，已用推荐配色）",
+        theme=resolve_theme(payload, theme), note=note + suffix,
         model="fallback", mock=True, decorations=decos,
     )

@@ -141,6 +141,7 @@ def retrieve(
     if private_entries:
         index = kb._build_index(private_entries)
         private = kb._score_scene(index, counts, "private")
+        private = kb.rerank_hits(query, private)
         for h in private:
             h["source"] = "private"
 

@@ -187,7 +187,7 @@ try:
         t = json.load(r)
     names = [x["name"] for x in t["tools"]]
     check("工具已更名为场景检索", "retrieve_scene_knowledge" in names, names)
-    check("工具数仍为 7", t["count"] == 7, t["count"])
+    check("工具数仍为 8", t["count"] == 8, t["count"])
     with OPENER.open(BASE + "/meta/knowledge?q=%E6%8B%92%E7%BB%9D%E5%8A%A0%E7%8F%AD&preset_id=workplace&top_k=2", timeout=5) as r:
         q = json.load(r)
     check("HTTP 检索按场景隔离", all(h["scene"] == "workplace" for h in q.get("hits", [])), q.get("hits"))

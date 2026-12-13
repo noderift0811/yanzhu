@@ -43,6 +43,7 @@ check(extract_fact("我妈下周要做手术，我有点慌") == "我妈下周�
 check(extract_fact("下个月要考六级") == "下个月要考六级", "提取考试计划")
 check(extract_fact("嗯，好的") == "", "噪声不记录")
 check(extract_fact("") == "", "空文本不记录")
+check(extract_fact("我不准备下周做手术") == "", "否定计划不记录")
 check(len(extract_fact("我爸下周要去医院做一个非常详细的全身检查顺便复查一下上次的结果")) <= 30, "长句截断到 30 字内")
 
 SPEC = {

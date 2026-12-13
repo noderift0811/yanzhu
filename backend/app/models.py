@@ -109,6 +109,20 @@ SCHEMA_SQL = [
         error TEXT,
         created_at TEXT NOT NULL
     )""",
+    # 代码生成的版本库：draft = 可预览草稿，adopted = 当前采用版本，archived = 被替换的历史。
+    # 采用/回滚只改 status，不删行，评委可看到完整的版本演进。
+    """CREATE TABLE IF NOT EXISTS code_versions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        persona_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        patch_json TEXT NOT NULL,
+        report_json TEXT NOT NULL,
+        model TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_at TEXT NOT NULL
+    )""",
     "CREATE INDEX IF NOT EXISTS idx_personas_user ON personas(user_id)",
     "CREATE INDEX IF NOT EXISTS idx_conv_user ON conversations(user_id, persona_id)",
     "CREATE INDEX IF NOT EXISTS idx_msg_conv ON messages(conversation_id, id)",
@@ -118,6 +132,7 @@ SCHEMA_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_llm_calls_user ON llm_calls(user_id, created_at)",
     "CREATE INDEX IF NOT EXISTS idx_corpus_user ON user_corpus(user_id, created_at)",
     "CREATE INDEX IF NOT EXISTS idx_switches_user ON scene_switches(user_id, switched_at)",
+    "CREATE INDEX IF NOT EXISTS idx_code_versions_persona ON code_versions(persona_id, created_at)",
 ]
 
 

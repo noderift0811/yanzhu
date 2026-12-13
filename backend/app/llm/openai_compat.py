@@ -29,17 +29,37 @@ class OpenAICompatAdapter(BaseAdapter):
     def _headers(self) -> Dict[str, str]:
         return {"Authorization": f"Bearer {self.cfg.api_key}", "Content-Type": "application/json"}
 
-    def _payload(self, messages: List[Dict[str, str]], temperature: float, stream: bool = False) -> dict:
-        return {
+    def _payload(
+        self, messages: List[Dict[str, str]], temperature: float, stream: bool = False,
+        response_format: dict | None = None,
+    ) -> dict:
+        payload = {
             "model": self.cfg.model,
             "messages": messages,
             "temperature": temperature,
             "stream": stream,
         }
+        if response_format is not None:
+            payload["response_format"] = response_format
+        return payload
 
     async def chat_json(self, messages: List[Dict[str, str]], *, temperature: float = 0.7) -> dict:
         async with httpx.AsyncClient(timeout=90) as client:
             resp = await client.post(self._url(), headers=self._headers(), json=self._payload(messages, temperature))
+            resp.raise_for_status()
+            content = resp.json()["choices"][0]["message"]["content"]
+        return _parse_json_content(content)
+
+    async def chat_json_schema(self, messages: List[Dict[str, str]], schema: dict, *, temperature: float = 0.4) -> dict:
+        response_format = {
+            "type": "json_schema",
+            "json_schema": {"name": "code_patch", "strict": True, "schema": schema},
+        }
+        async with httpx.AsyncClient(timeout=120) as client:
+            resp = await client.post(
+                self._url(), headers=self._headers(),
+                json=self._payload(messages, temperature, response_format=response_format),
+            )
             resp.raise_for_status()
             content = resp.json()["choices"][0]["message"]["content"]
         return _parse_json_content(content)

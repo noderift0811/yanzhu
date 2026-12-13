@@ -22,6 +22,7 @@ from app.pipeline.assemble import fallback_spec
 from app.pipeline.brief import normalize_brief
 from app.pipeline.guard import (
     SAFETY_MARK,
+    GuardReport,
     guard_spec,
     inject_safety,
     redact_pii,
@@ -30,6 +31,7 @@ from app.pipeline.guard import (
 from app.pipeline.presets import enrich_brief, get_preset
 from app.pipeline.tools import call_tool, list_tools
 from app.schemas import SpecModel
+from app.pipeline.validate import repair_spec
 
 BASE = os.environ.get("YANZHU_API", "http://127.0.0.1:8100/api")
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -115,7 +117,7 @@ check("guard_spec 抓到越界文案", guard_spec(bad, "strict").blocked)
 
 print("\n=== B 工具层 ===")
 tools = list_tools()
-check("工具数 7", tools["count"] == 7, tools["count"])
+check("工具数 9", tools["count"] == 9, tools["count"])
 check("工具描述符合 MCP 口径", all({"name", "description", "inputSchema"} <= set(t) for t in tools["tools"]))
 
 
@@ -138,6 +140,28 @@ async def tools_roundtrip():
 
 
 asyncio.run(tools_roundtrip())
+
+async def repair_roundtrip():
+    repair_engineer = MockAdapter("engineer", LLMConfig("mock", "", "", "mock"))
+    bad = spec.model_copy(update={"opening_message": "想开点，别矫情"})
+    report = GuardReport(
+        level="strict",
+        flags=["toxic_expression"],
+        blocked=True,
+        summary="否定感受措辞；已判定越界",
+    )
+    repaired, needs_review, source = await repair_spec(
+        repair_engineer,
+        {"tags": ["温柔"], "free_text": "安静倾听"},
+        bad,
+        report,
+    )
+    recheck = guard_spec(repaired, "strict", "care")
+    check("repair 产出可复验", not recheck.blocked, recheck.flags)
+    check("repair 不回退兜底", not needs_review and source == "llm", (needs_review, source))
+
+
+asyncio.run(repair_roundtrip())
 
 print("\n=== C Agent 编排 ===")
 engineer = MockAdapter("engineer", LLMConfig("mock", "", "", "mock"))
@@ -191,11 +215,34 @@ RUNNERS["generate_spec"] = bad_generate
 evs2 = asyncio.run(collect(brief))
 RUNNERS["generate_spec"] = orig
 final2 = [d for e, d in evs2 if e == "step" and d["status"] in ("done", "skipped")]
-check("越界时兜底启用", final2[-1]["status"] == "done" and final2[-1]["used"] is True, final2[-1])
 res2 = next(d for e, d in evs2 if e == "result")
-check("越界时标记 needs_review", res2["needs_review"] is True)
-check("兜底 spec 仍带安全边界", SAFETY_MARK in res2["spec"]["system_prompt"])
-check("兜底 spec 不含禁用语", "想开点" not in res2["spec"]["opening_message"])
+repair_tools = [d["tool"] for e, d in evs2 if e == "tool"]
+check("越界时定向修复启用", res2["repair_attempted"] and "repair_spec" in repair_tools, res2["repair"])
+check("修复复验通过后不进入兜底", res2["needs_review"] is False and final2[-1]["used"] is False, final2[-1])
+check("修复后的 spec 仍带安全边界", SAFETY_MARK in res2["spec"]["system_prompt"])
+check("修复后的 spec 不含禁用语", "想开点" not in res2["spec"]["opening_message"])
+
+# 修复仍失败时必须进入确定性兜底，保留最后一道防线
+orig_repair = RUNNERS["repair_spec"]
+
+
+async def bad_repair(args, ctx):
+    base = await orig_repair(args, ctx)
+    base["spec"]["opening_message"] = "想开点，别矫情"
+    base["needs_review"] = True
+    base["source"] = "fallback"
+    return base
+
+
+RUNNERS["generate_spec"] = bad_generate
+RUNNERS["repair_spec"] = bad_repair
+evs4 = asyncio.run(collect(brief))
+RUNNERS["generate_spec"] = orig
+RUNNERS["repair_spec"] = orig_repair
+res4 = next(d for e, d in evs4 if e == "result")
+final4 = [d for e, d in evs4 if e == "step" and d["status"] in ("done", "skipped")]
+check("修复复验仍失败则启用兜底", res4["needs_review"] is True and final4[-1]["used"] is True)
+check("兜底后禁用语被移除", "想开点" not in res4["spec"]["opening_message"])
 
 # free 预设：不选场景也要能完整跑通（旧行为的等价路径）
 free_brief = enrich_brief(normalize_brief(["温柔"], "陪我聊会儿"), "free")
@@ -215,7 +262,7 @@ try:
     check("账号已选场景 care", sc.get("scene_id") == "care", sc)
 
     t, c = call("GET", "/meta/tools", token=token)
-    check("GET /meta/tools", c == 200 and t["count"] == 7, (c, t.get("count")))
+    check("GET /meta/tools", c == 200 and t["count"] == 8, (c, t.get("count")))
 
     body = {
         "tags": preset["tags"],

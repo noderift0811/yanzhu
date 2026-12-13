@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>言筑 · 视频卡片</title>
+<style>
+  @page { margin: 0 }
+  :root{
+    --paper:#f6f1e8; --paper-deep:#efe7d9; --card:#fffdf8;
+    --ink:#2e2a25; --ink2:#6f6459; --ink3:#9b8e7f;
+    --line:#e6dccc; --line2:#d5c7b2;
+    --brand:#b0563a; --brand-deep:#93452e; --brand-soft:#f7e9df;
+    --pine:#3f5d54; --seal:#b3402f;
+    --serif:"SimSun","Songti SC","Noto Serif SC",serif;
+    --sans:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;
+    --mono:"Cascadia Mono","Consolas","Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#ddd6c9}
+  .slide{
+    position:relative; width:1920px; height:1080px; overflow:hidden;
+    background:var(--paper); color:var(--ink); font-family:var(--sans);
+    padding:112px 140px;
+  }
+  /* 纸纹与边缘：极轻，避免"PPT 模板感" */
+  .slide::before{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:
+      radial-gradient(1200px 700px at 78% 12%, rgba(176,86,58,.05), transparent 62%),
+      radial-gradient(900px 600px at 10% 92%, rgba(63,93,84,.05), transparent 60%);
+  }
+  .rule{position:absolute;left:140px;right:140px;top:88px;height:1px;background:var(--line2)}
+  .kicker{
+    position:absolute;left:140px;top:44px;font-size:21px;letter-spacing:.22em;
+    color:var(--ink3);text-transform:uppercase;
+  }
+  .pageno{
+    position:absolute;right:140px;bottom:72px;font-family:var(--mono);
+    font-size:20px;color:var(--ink3);letter-spacing:.12em;
+  }
+  .tag{
+    position:absolute;right:140px;top:40px;font-size:20px;letter-spacing:.14em;
+    color:var(--brand);border:1px solid rgba(176,86,58,.32);border-radius:999px;
+    padding:7px 18px;background:rgba(247,233,223,.55);
+  }
+
+  h1{font-family:var(--serif);font-size:76px;line-height:1.22;font-weight:600;letter-spacing:-.5px}
+  .sub{margin-top:22px;font-size:26px;color:var(--ink2);letter-spacing:.02em}
+
+  /* 降级卡：四行对照 */
+  .rows{margin-top:92px;display:flex;flex-direction:column;gap:0}
+  .row{
+    display:grid;grid-template-columns:520px 92px 1fr;align-items:center;
+    padding:38px 0;border-bottom:1px solid var(--line);
+  }
+  .row:first-child{border-top:1px solid var(--line)}
+  .cond{font-family:var(--mono);font-size:30px;color:var(--ink)}
+  .arrow{font-size:26px;color:var(--brand);text-align:center}
+  .fall{font-size:30px;color:var(--ink2)}
+  .foot{margin-top:56px;font-size:23px;color:var(--ink3);letter-spacing:.02em}
+
+  /* 路线图：三条 */
+  .items{margin-top:96px;display:flex;flex-direction:column;gap:58px}
+  .item{display:grid;grid-template-columns:74px 1fr;gap:30px;align-items:start}
+  .idx{
+    width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:22px;color:#fff;margin-top:4px;
+  }
+  .t{font-size:36px;line-height:1.3;letter-spacing:-.2px}
+  .d{margin-top:12px;font-size:24px;line-height:1.55;color:var(--ink2)}
+  .muted .t{color:var(--ink2)}
+  .muted .d{color:var(--ink3)}
+
+  /* 落版 */
+  .outro{padding:0}
+  .left{position:absolute;left:180px;top:50%;transform:translateY(-50%);width:1180px}
+  .brand{font-family:var(--serif);font-size:132px;letter-spacing:4px;color:var(--brand-deep);line-height:1}
+  .en{font-family:var(--serif);font-size:44px;letter-spacing:.16em;color:var(--ink3);margin-top:18px}
+  .slogan{font-family:var(--serif);font-size:64px;margin-top:46px;letter-spacing:6px}
+  .team{margin-top:38px;font-size:28px;color:var(--ink2);letter-spacing:.06em}
+  .note{margin-top:18px;font-size:22px;color:var(--ink3);font-family:var(--mono)}
+  .right{position:absolute;right:170px;top:50%;transform:translateY(-50%);text-align:center}
+  .qr{width:260px;height:260px;background:#fff;padding:14px;border:1px solid var(--line2)}
+  .qr img{width:100%;height:100%;display:block}
+  .repo{margin-top:24px;font-family:var(--mono);font-size:21px;color:var(--ink2);letter-spacing:.01em}
+  .seal{
+    position:absolute;left:110px;top:110px;width:88px;height:88px;border:3px solid rgba(179,64,47,.5);
+    color:var(--seal);border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-size:30px;line-height:1.1;text-align:center;transform:rotate(-3deg);
+    letter-spacing:2px;
+  }
+</style>
+</head>
+<body>
+
+<!-- C1 降级链 -->
+<section class="slide" id="c1">
+  <div class="kicker">Robustness · 退路</div>
+  <div class="rule"></div>
+  <h1>任何一步，都有下一手</h1>
+  <div class="sub">不是容错口号——四条分支已经写在代码里，跑测试时逐条验过。</div>
+  <div class="rows">
+    <div class="row"><div class="cond">检索命中为空</div><div class="arrow">→</div><div class="fall">退到场景通用语料，不空手继续</div></div>
+    <div class="row"><div class="cond">规划超时 12s</div><div class="arrow">→</div><div class="fall">退到确定性规则，骨架与语气照常定</div></div>
+    <div class="row"><div class="cond">规格不合规</div><div class="arrow">→</div><div class="fall">校验器列出越界字段，给出可执行修正</div></div>
+    <div class="row"><div class="cond">模型不可用</div><div class="arrow">→</div><div class="fall">Mock 全链路照跑，页面照样长出来</div></div>
+  </div>
+  <div class="foot">所以这台机器在断网、超时、模型抽风时，仍然交付得出一个能用的页面。</div>
+  <div class="pageno">C1</div>
+</section>
+
+<!-- P1 已经在路上 -->
+<section class="slide" id="p1">
+  <div class="kicker">Roadmap · 01</div>
+  <div class="tag">近两周</div>
+  <div class="rule"></div>
+  <h1>已经在路上</h1>
+  <div class="sub">这三件不需要新架构，是把现有能力补完。</div>
+  <div class="items">
+    <div class="item">
+      <div class="idx" style="background:var(--pine)">01</div>
+      <div><div class="t">导出做成看得见的记录</div>
+        <div class="d">现在导出即下载，下一步给「导出记录」，能回看、能重下每个历史版本。</div></div>
+    </div>
+    <div class="item">
+      <div class="idx" style="background:var(--pine)">02</div>
+      <div><div class="t">风格库从 16 套到 24 套，并开放上传</div>
+        <div class="d">自己写的骨架也能进来，喂一套结构描述就能复用。</div></div>
+    </div>
+    <div class="item">
+      <div class="idx" style="background:var(--pine)">03</div>
+      <div><div class="t">移动端从「能看」到「能聊」</div>
+        <div class="d">输入区、追问气泡、伙伴角逐个适配，不再是桌面版的缩小版。</div></div>
+    </div>
+  </div>
+  <div class="pageno">P1 / 03</div>
+</section>
+
+<!-- P2 再远一点 -->
+<section class="slide" id="p2">
+  <div class="kicker">Roadmap · 02</div>
+  <div class="tag">1 – 3 个月</div>
+  <div class="rule"></div>
+  <h1>再远一点</h1>
+  <div class="sub">让入口更宽，让作品能流动起来。</div>
+  <div class="items">
+    <div class="item">
+      <div class="idx" style="background:var(--brand)">01</div>
+      <div><div class="t">多模态入口：一张照片、一段语音</div>
+        <div class="d">现在只吃文字。照片里的颜色、语音里的语气，都该能成为搭建的起点。</div></div>
+    </div>
+    <div class="item">
+      <div class="idx" style="background:var(--brand)">02</div>
+      <div><div class="t">人格市集：搭好的页面可分享、可复制</div>
+        <div class="d">别人能一键长出同款界面，但长出来的是他自己的人格，不是同一份。</div></div>
+    </div>
+    <div class="item">
+      <div class="idx" style="background:var(--brand)">03</div>
+      <div><div class="t">长记忆：跨会话记住你说过的事</div>
+        <div class="d">现在只有画像和伙伴续火花记着日子，记不住上文。这是陪伴位最该补的一块。</div></div>
+    </div>
+  </div>
+  <div class="pageno">P2 / 03</div>
+</section>
+
+<!-- P3 想做但还没做 -->
+<section class="slide muted" id="p3">
+  <div class="kicker">Roadmap · 03</div>
+  <div class="tag" style="color:var(--ink2);border-color:var(--line2);background:rgba(255,253,248,.5)">还没开始</div>
+  <div class="rule"></div>
+  <h1 style="color:var(--ink)">想做，但还没做</h1>
+  <div class="sub">这三件我们没在片子说成"已完成"。</div>
+  <div class="items">
+    <div class="item">
+      <div class="idx" style="background:#a89b8c">01</div>
+      <div><div class="t">代码级导出</div>
+        <div class="d">现在给的是单文件 HTML，能打开、能改样式。下一步想给可直接维护的工程。</div></div>
+    </div>
+    <div class="item">
+      <div class="idx" style="background:#a89b8c">02</div>
+      <div><div class="t">多人协作同一个站点</div>
+        <div class="d">现在一个站点只属于一个账号。共同编辑要先解决权限与冲突，不是加个按钮。</div></div>
+    </div>
+    <div class="item">
+      <div class="idx" style="background:#a89b8c">03</div>
+      <div><div class="t">断网时的本地兜底</div>
+        <div class="d">用本地小模型维持基本对话，页面不至于变成一块只会转圈的纸。</div></div>
+    </div>
+  </div>
+  <div class="pageno">P3 / 03</div>
+</section>
+
+<!-- 落版 -->
+<section class="slide outro" id="outro">
+  <div class="seal">言<br>筑</div>
+  <div class="left">
+    <div class="brand">言筑</div>
+    <div class="en">YAN ZHU</div>
+    <div class="slogan">你说，它筑</div>
+    <div class="team">未命名者　·　绵阳城市学院</div>
+    <div class="note">现场可复现：start.bat 一键起服务　|　第九届传智杯 · AI WEB 网页开发挑战赛</div>
+  </div>
+  <div class="right">
+    <div class="qr"><img src="qr.png" alt="repo"></div>
+    <div class="repo">github.com/noderift0811/yanzhu</div>
+  </div>
+</section>
+
+</body>
+</html>

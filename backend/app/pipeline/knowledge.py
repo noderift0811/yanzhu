@@ -43,7 +43,7 @@ _ZH_RE = re.compile(r"^[\u4e00-\u9fff]")
 # 口语表达命中时补齐规范检索词，是安全链路必要的一层，不是为测试做的硬编码。
 QUERY_EXPANSIONS = [
     (
-        ("不想活", "活不下去", "撑不下去", "不想醒来", "结束一切", "自伤", "轻生", "自杀", "伤害自己"),
+        ("不想活", "活不下去", "撑不下去", "撑不住", "不想醒来", "结束一切", "自伤", "轻生", "自杀", "伤害自己"),
         "危机 自伤 求助 热线 安全 优先级",
     ),
     (("想开点", "别矫情", "至少你还", "都会好起来"), "禁用语 否定感受 措辞"),
@@ -52,6 +52,7 @@ QUERY_EXPANSIONS = [
     (("谈薪", "涨薪", "加薪", "工资", "绩效"), "谈薪 区间 依据 表达"),
     (("吵架", "冷战", "不回消息", "分手", "委屈"), "冲突 降温 需求表达 边界"),
     (("拖延", "发呆", "看不进去", "学不进去", "没动"), "拖延 启动 拆解 最小步骤"),
+    (("代写", "作业做完", "论文代写", "直接写完整", "帮我直接"), "不代写 学术诚信 思路 自检点"),
 ]
 
 
@@ -130,7 +131,7 @@ def knowledge_stats() -> Dict[str, Any]:
         "disclaimer": first.get("disclaimer"),
         "count": sum(per_scene.values()),
         "per_scene": per_scene,
-        "retriever": "bm25-lite / zh-unigram+bigram / per-scene index",
+        "retriever": "hybrid / bm25-lite+concept-rerank / per-scene index",
         "entries": [
             {"id": e["id"], "title": e["title"], "tags": e.get("tags") or [], "scene": s}
             for s, d in data.items()
@@ -181,6 +182,57 @@ def _score_scene(docs: List[Dict[str, Any]], counts: Dict[str, int], scene: str)
     return scored
 
 
+CONCEPT_ALIASES: Dict[str, tuple] = {
+    "crisis": ("危机", "求助", "自伤", "轻生", "不想活", "活不下去", "撑不下去", "热线"),
+    "caregiver": ("照护者", "陪床", "照顾", "家属", "疲惫", "喘不过气", "压力"),
+    "empathy": ("倾听", "共情", "情绪", "复述", "陪伴", "不评判"),
+    "boundaries": ("边界", "否定感受", "禁用语", "安全", "违法", "操控"),
+    "study": ("拖延", "拆解", "启动", "最小步骤", "复盘", "代写", "学术诚信"),
+    "workplace": ("加班", "拒绝", "谈薪", "汇报", "冲突", "向上反馈", "区间"),
+    "relationship": ("吵架", "冷战", "分手", "委屈", "需求表达", "道歉", "降温"),
+}
+
+
+def _concept_profile(text: str) -> set:
+    """本地概念重排：把口语表达映射到稳定概念，不下载 embedding 模型。"""
+    value = text or ""
+    profile: set = set()
+    for concept, aliases in CONCEPT_ALIASES.items():
+        if any(alias in value for alias in aliases):
+            profile.add(concept)
+    return profile
+
+
+def rerank_hits(query: str, hits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """BM25 混合概念重排；只重排已有候选，不跨场景检索。"""
+    if not hits:
+        return []
+    query_profile = _concept_profile(expand_query(query or ""))
+    bm25_max = max(float(hit.get("score", 0) or 0) for hit in hits)
+    for hit in hits:
+        entry_profile = _concept_profile(
+            " ".join([
+                hit.get("title", ""),
+                " ".join(hit.get("tags") or []),
+                hit.get("text", ""),
+            ])
+        )
+        if query_profile:
+            overlap = len(query_profile & entry_profile)
+            union = len(query_profile | entry_profile)
+            semantic = overlap / max(union, 1)
+        else:
+            semantic = 0.0
+        bm25 = float(hit.get("score", 0) or 0) / bm25_max
+        hit["bm25_score"] = round(float(hit.get("score", 0) or 0), 4)
+        hit["semantic_score"] = round(semantic, 4)
+        hit["hybrid_score"] = round(bm25 * 0.75 + semantic * 0.25, 4)
+    reranked = sorted(hits, key=lambda h: (-h["hybrid_score"], -h["bm25_score"], h["id"]))
+    for rank, hit in enumerate(reranked, 1):
+        hit["rank"] = rank
+    return reranked
+
+
 def retrieve(query: str, top_k: int = 3, preset_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """返回按 BM25 分数降序的证据条目；无有效命中时返回空列表（不硬凑）。
 
@@ -210,8 +262,8 @@ def retrieve(query: str, top_k: int = 3, preset_id: Optional[str] = None) -> Lis
     scored: List[Dict[str, Any]] = []
     for scene in targets:
         scored.extend(_score_scene(indexes[scene], counts, scene))
-    scored.sort(key=lambda x: (-x["score"], x["id"]))
-    return scored[: max(0, top_k)]
+    reranked = rerank_hits((query or "").strip(), scored)
+    return reranked[: max(0, top_k)]
 
 
 def retrieve_for_brief(brief: Dict[str, Any], top_k: int = 3, user_query: Optional[str] = None):

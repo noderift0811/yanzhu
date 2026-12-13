@@ -270,6 +270,20 @@ class DecorateOut(BaseModel):
     decorations: List[DecorationModel] = Field(default_factory=list, max_length=DECORATION_MAX)
 
 
+class CodeGenIn(BaseModel):
+    """代码生成入参：对已有 active 人格编译界面补丁。persona_id 必填。"""
+
+    persona_id: str = Field(min_length=1, max_length=36)
+    request: str = Field(default="", max_length=200)
+
+
+class CodeAdoptIn(BaseModel):
+    """采用补丁：把草稿写回人格 spec_json.code_patch，成为当前展示版本。"""
+
+    persona_id: str = Field(min_length=1, max_length=36)
+    version_id: str = Field(min_length=1, max_length=36)
+
+
 class ConversationCreateIn(BaseModel):
     title: Optional[str] = Field(default=None, max_length=40)
 

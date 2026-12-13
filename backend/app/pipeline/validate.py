@@ -49,3 +49,44 @@ async def generate_spec(
         except Exception as e:  # noqa: BLE001 - 兜底需要兜住一切
             last_err = f"{type(e).__name__}: {e}"
     return fallback_spec(brief), True
+
+
+async def repair_spec(
+    adapter,
+    brief: Dict[str, Any],
+    failed_spec: SpecModel,
+    guard_report: Any,
+    *,
+    context: Any = None,
+    plan: Any = None,
+) -> Tuple[SpecModel, bool, str]:
+    """对结构与场景护栏校验失败的 spec 做一次定向修复。
+
+    修复请求只携带校验结论和原 brief，不把失败 spec 原样当成可执行内容；
+    修复后仍必须重新走 SpecModel 与场景护栏校验。
+    """
+    from .assemble import fallback_spec
+
+    feedback = guard_report.summary if hasattr(guard_report, "summary") else str(guard_report)
+    flags = list(getattr(guard_report, "flags", []) or [])
+    messages = build_engineer_messages(brief, context, plan)
+    messages = messages + [
+        {
+            "role": "user",
+            "content": (
+                "上一版 spec 未通过验收。"
+                f"校验结论：{feedback}。"
+                f"风险标记：{json.dumps(flags, ensure_ascii=False)}。"
+                "请只修改越界的 system_prompt、page_copy 和 opening_message，"
+                "保留不冲突的骨架与主题；重新输出完整的合法 spec JSON，"
+                "不得包含诊断、药物建议、否定感受或操控话术。"
+            ),
+        }
+    ]
+    try:
+        raw = await adapter.chat_json(messages)
+        repaired = parse_spec(raw)
+        return repaired, False, "llm"
+    except Exception as exc:  # noqa: BLE001 - 修复失败必须可解释地降级
+        fallback = fallback_spec(brief)
+        return fallback, True, f"{type(exc).__name__}: {exc}"

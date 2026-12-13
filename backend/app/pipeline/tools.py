@@ -69,6 +69,36 @@ FALLBACK_TOOL = {
         "required": ["brief"],
     },
 }
+REPAIR_TOOL = {
+    "name": "repair_spec",
+    "description": "校验失败后携带风险标记与验收结论定向修复 spec；修复后由 validate_spec 再次验收，失败才进入兜底。",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "brief": {"type": "object"},
+            "spec": {"type": "object"},
+            "evidence": {"type": "array"},
+            "plan": {"type": "object"},
+            "feedback": {"type": "string"},
+            "flags": {"type": "array", "items": {"type": "string"}},
+            "level": {"type": "string", "enum": ["normal", "strict"], "default": "normal"},
+            "blocked": {"type": "boolean"},
+        },
+        "required": ["brief", "spec", "feedback"],
+    },
+}
+CODEGEN_TOOL = {
+    "name": "generate_code_patch",
+    "description": "把已校验的 spec 编译成受约束的 HTML/CSS 页面补丁；输出经 JSON Schema 约束，再过标签/属性/URL 白名单静态校验。",
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "persona_id": {"type": "string", "description": "已生成的人格 id"},
+            "preview_only": {"type": "boolean", "description": "true 时只生成草稿不入 spec_json", "default": True},
+        },
+        "required": ["persona_id"],
+    },
+}
 SKELETON_TOOL = {
     "name": "pick_skeleton",
     "description": "按标签与场景从 16 套骨架目录里挑视觉隐喻最贴切的一套，供规划步骤参考。",
@@ -81,7 +111,7 @@ SKELETON_TOOL = {
 
 TOOL_DESCRIPTORS: List[Dict[str, Any]] = [
     RETRIEVE_TOOL, SAFETY_TOOL, SKELETON_TOOL,
-    PLAN_TOOL, GENERATE_TOOL, VALIDATE_TOOL, FALLBACK_TOOL,
+    PLAN_TOOL, GENERATE_TOOL, VALIDATE_TOOL, REPAIR_TOOL, FALLBACK_TOOL, CODEGEN_TOOL,
 ]
 
 

@@ -196,6 +196,28 @@ class MockAdapter(BaseAdapter):
             return self._decorate_result(messages)
         raise ValueError(f"MockAdapter.chat_json 不支持 purpose: {self.purpose}")
 
+    async def chat_json_schema(self, messages: List[Dict[str, str]], schema: dict, *, temperature: float = 0.4) -> dict:
+        # 从 codegen 的 user 消息里取 spec，走确定性模板；评审机无密钥也能演示完整闭环。
+        from ..pipeline.codegen import fallback_patch
+
+        spec: Dict[str, Any] = {}
+        request = ""
+        for msg in reversed(messages or []):
+            if msg.get("role") != "user":
+                continue
+            try:
+                data = json.loads(msg.get("content") or "")
+                if isinstance(data, dict) and isinstance(data.get("spec"), dict):
+                    spec = data["spec"]
+                    request = str(data.get("request") or "").strip()
+                    break
+            except (json.JSONDecodeError, TypeError):
+                continue
+        patch = fallback_patch(spec)
+        if request:
+            patch["summary"] = f"已按修改意图生成草稿：{request[:60]}"
+        return patch
+
     async def chat_text(self, messages: List[Dict[str, str]], *, temperature: float = 0.8) -> str:
         return self._persona_reply(messages)
 

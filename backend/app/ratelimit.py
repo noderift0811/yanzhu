@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import ipaddress
 from collections import defaultdict, deque
 from threading import Lock
 from typing import Deque, Dict, Tuple
@@ -38,10 +39,26 @@ _limiter = SlidingWindowLimiter()
 
 
 def client_ip(request: Request) -> str:
+    settings = get_settings()
+    trusted = settings.trusted_proxy_list()
+    peer = request.client.host if request.client else ""
+    trust_forwarded = "*" in trusted
+    if not trust_forwarded:
+        try:
+            peer_ip = ipaddress.ip_address(peer)
+            for entry in trusted:
+                if "/" in entry:
+                    trust_forwarded = peer_ip in ipaddress.ip_network(entry, strict=False)
+                else:
+                    trust_forwarded = peer_ip == ipaddress.ip_address(entry)
+                if trust_forwarded:
+                    break
+        except ValueError:
+            trust_forwarded = False
     fwd = request.headers.get("x-forwarded-for")
-    if fwd:
+    if fwd and trust_forwarded:
         return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    return peer or "unknown"
 
 
 def check_limit(request: Request, limit: int, window_seconds: int, scope: str = "default") -> None:

@@ -1,7 +1,7 @@
-fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
-pydantic>=2.7.0
-pydantic-settings>=2.3.0
-PyJWT>=2.8.0
-bcrypt>=4.1.0
-httpx>=0.27.0
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+pydantic==2.14.3
+pydantic-settings==2.16.3
+PyJWT==2.15.1
+bcrypt==5.0.0
+httpx==0.28.1

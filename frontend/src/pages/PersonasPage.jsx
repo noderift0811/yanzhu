@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Card, Col, Empty, Modal, Popconfirm, Row, Segmented, Space, Tooltip, Typography, message } from "antd";
 import {
   BgColorsOutlined,
+  CodeOutlined,
   EditOutlined,
   HistoryOutlined,
   ImportOutlined,
@@ -195,6 +196,16 @@ export default function PersonasPage() {
                           </Button>,
                           <Button key="rename" type="link" size="small" icon={<EditOutlined />} onClick={() => openRename(p)}>
                             改名
+                          </Button>,
+                          <Button
+                            key="codegen"
+                            type="link"
+                            size="small"
+                            icon={<CodeOutlined />}
+                            onClick={() => navigate(`/code-studio/${p.id}`)}
+                            title="把人格编译成界面补丁，沙箱预览后再采用"
+                          >
+                            代码工作台
                           </Button>,
                           <Button
                             key="regen"

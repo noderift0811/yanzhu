@@ -32,6 +32,7 @@ _SIGNALS = re.compile(
 _SENT_SPLIT = re.compile(r"[。！？!?；;\n]+")
 # 句内再按逗号切：只留含信号的那半，去掉「我有点慌」这类情绪尾巴，事实更干净。
 _PHRASE_SPLIT = re.compile(r"[，,、]+")
+_NEGATED_FACT = re.compile(r"(?:不想|不打算|不准备|没打算|取消|推迟|不去)[^。；！？]{0,12}$")
 
 
 def extract_fact(text: str) -> str:
@@ -51,6 +52,8 @@ def extract_fact(text: str) -> str:
                 phrase = part
                 break
         if not phrase:
+            continue
+        if _NEGATED_FACT.search(sentence):
             continue
         if len(phrase) <= MAX_LEN:
             return phrase

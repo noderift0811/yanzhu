@@ -15,6 +15,7 @@ const ScenePage = lazy(() => import("./pages/ScenePage.jsx"));
 const StartPage = lazy(() => import("./pages/StartPage.jsx"));
 // 骨架画廊：纯 mock 数据、不请求后端，用于随时比对 16 套骨架
 const SkeletonGalleryPage = lazy(() => import("./pages/SkeletonGalleryPage.jsx"));
+const CodeStudioPage = lazy(() => import("./pages/CodeStudioPage.jsx"));
 
 function Boot() {
   return (
@@ -116,6 +117,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/personas" element={<Guard><PersonasPage /></Guard>} />
             <Route path="/chat/:id" element={<Guard><ChatPage /></Guard>} />
+            <Route path="/code-studio/:personaId" element={<Guard><CodeStudioPage /></Guard>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

@@ -57,7 +57,7 @@ def knowledge(
     top_k: int = Query(default=3, ge=1, le=8),
     preset_id: Optional[str] = Query(default=None),
 ) -> Dict[str, Any]:
-    """本地知识库的可查证入口：评委可直接传 q 看 BM25-lite 命中的证据。"""
+    """本地知识库的可查证入口：评委可直接传 q 看混合检索命中的证据。"""
     out: Dict[str, Any] = {"stats": knowledge_stats()}
     if q:
         out["query"] = q

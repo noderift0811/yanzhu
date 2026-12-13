@@ -7,6 +7,7 @@ import {
 import { request } from "../lib/api.js";
 import { useThemeVars } from "../hooks/useThemeVars.js";
 import { readableOn } from "../lib/theme.js";
+import { StickerGlyph } from "./DecorationLayer.jsx";
 import "../styles/ai-decorator.css";
 
 // 快捷需求胶囊：点一下直接填进输入框并发送，降低「不知道怎么说」的门槛。
@@ -28,25 +29,51 @@ const THINK_STEPS = [
   "校验对比度并铺成预览",
 ];
 
-// 结果卡内嵌的迷你预览：让用户在「采用」前就能看到这套配色套到气泡上的样子。
-function ResultPreview({ theme }) {
+// 结果卡内嵌的迷你预览：让用户在「采用」前就能看到配色与摆件套到页面上的样子。
+// 关键：预览要展示「这次改了什么」。只改摆件、配色没动时，不该甩一排色带让人误以为换了配色；
+// 反过来加了花/星星就得在预览里真看到，否则标题说「添一朵花」而卡片里空空如也。
+const THEME_KEYS = ["primary", "accent", "bg", "surface", "text", "font_style", "decoration"];
+function themeChanged(a, b) {
+  return THEME_KEYS.some((k) => (a?.[k] || "") !== (b?.[k] || ""));
+}
+
+function ResultPreview({ theme, decorations = [], baseTheme }) {
   const { style, className } = useThemeVars(theme);
   const onPrimary = readableOn(theme.primary);
+  const changed = themeChanged(theme, baseTheme);
+  const decos = decorations.filter((d) => d && d.type === "sticker");
   return (
     <div className={`ai-dec-preview ${className}`} style={style}>
       <div className="ai-dec-prev-bar">
         <i style={{ background: theme.primary }} />
         <span style={{ color: theme.text }}>效果预览</span>
       </div>
-      <div className="ai-dec-prev-body">
-        <p className="ai-dec-prev-a" style={{ background: theme.surface, color: theme.text }}>你来得正好，坐吧。</p>
-        <p className="ai-dec-prev-u" style={{ background: theme.primary, color: onPrimary }}>今天有点累。</p>
-      </div>
-      <div className="ai-dec-prev-swatches">
-        {["primary", "accent", "bg", "surface", "text"].map((k) => (
-          <i key={k} style={{ background: theme[k] }} title={k} />
+      <div className="ai-dec-prev-stage">
+        <div className="ai-dec-prev-body">
+          <p className="ai-dec-prev-a" style={{ background: theme.surface, color: theme.text }}>你来得正好，坐吧。</p>
+          <p className="ai-dec-prev-u" style={{ background: theme.primary, color: onPrimary }}>今天有点累。</p>
+        </div>
+        {/* 摆件按真实坐标缩放画进预览：所见即所得，不用靠想象 */}
+        {decos.map((d) => (
+          <span
+            key={d.id}
+            className="ai-dec-prev-deco"
+            style={{ left: `${d.x}%`, top: `${d.y}%` }}
+            title="新放的摆件"
+          >
+            <StickerGlyph glyph={d.glyph || "flower"} size={20} />
+          </span>
         ))}
       </div>
+      {changed ? (
+        <div className="ai-dec-prev-swatches">
+          {["primary", "accent", "bg", "surface", "text"].map((k) => (
+            <i key={k} style={{ background: theme[k] }} title={k} />
+          ))}
+        </div>
+      ) : (
+        <div className="ai-dec-prev-unchanged">配色保持原样{decos.length ? "，只添了摆件" : ""}</div>
+      )}
     </div>
   );
 }
@@ -56,7 +83,8 @@ function ResultPreview({ theme }) {
 export default function AiDecorator({ deco }) {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null); // { theme, note, model, mock }
+  const [result, setResult] = useState(null); // { theme, note, model, mock, decorations }
+  const [baseTheme, setBaseTheme] = useState(null); // 请求前的主题，用于判断这次到底改没改配色
   const [thinkStep, setThinkStep] = useState(-1); // 当前思考步骤下标，-1 表示不在思考
   const inputRef = useRef(null);
 
@@ -75,6 +103,7 @@ export default function AiDecorator({ deco }) {
     try {
       const persona = deco.persona;
       const theme = persona?.spec?.theme || persona?.theme;
+      setBaseTheme(theme);
       const data = await request("/decorate", {
         method: "POST",
         body: {
@@ -221,7 +250,7 @@ export default function AiDecorator({ deco }) {
               已往页面放了 {result.decorations.length} 个摆件（小花/星星等），可在页面上直接拖动
             </div>
           )}
-          <ResultPreview theme={result.theme} />
+          <ResultPreview theme={result.theme} decorations={result.decorations} baseTheme={baseTheme} />
           <div className="ai-dec-result-foot">
             <Button size="small" onClick={retry} icon={<ReloadOutlined />} disabled={loading}>
               重来

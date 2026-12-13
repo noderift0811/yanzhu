@@ -4,19 +4,24 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .config import get_settings
+from .config import get_settings, validate_production_settings
 from .demo import ensure_demo_user
 from .errors import install_error_handlers
 from .localtime import TZ_HEADER, parse_tz_offset, reset_tz_offset, set_tz_offset
 from .models import init_db
 from .pipeline.knowledge import validate_knowledge
 from .pipeline.presets import validate_presets
-from .routers import agent, auth, chat, corpus, decorate, imports, memory, meta, personas, pets
+from .routers import agent, auth, chat, codegen, corpus, decorate, imports, memory, meta, personas, pets
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    settings = get_settings()
+    security_errors = validate_production_settings(settings)
+    if security_errors:
+        raise RuntimeError("生产部署安全配置无效: " + "；".join(security_errors))
     init_db()
     # 演示账号幂等播种：空库首启就存在，评委不必先注册（注册有 IP 限流）
     ensure_demo_user()
@@ -30,11 +35,17 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="言筑 YanZhu API — by 未命名者", version="0.2.0", lifespan=lifespan)
+    settings = get_settings()
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=settings.allowed_host_list(),
+    )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=settings.cors_origin_list(),
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Yanzhu-Token", "X-TZ-Offset", "Authorization"],
+        allow_credentials=True,
     )
     install_error_handlers(app)
 
@@ -47,7 +58,7 @@ def create_app() -> FastAPI:
             return await call_next(request)
         finally:
             reset_tz_offset(token)
-    for r in (auth.router, personas.router, agent.router, chat.router, meta.router, decorate.router, pets.router, memory.router, imports.router, corpus.router):
+    for r in (auth.router, personas.router, agent.router, codegen.router, chat.router, meta.router, decorate.router, pets.router, memory.router, imports.router, corpus.router):
         app.include_router(r, prefix="/api")
 
     @app.get("/api/health")

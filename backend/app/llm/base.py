@@ -26,6 +26,12 @@ class BaseAdapter(ABC):
     async def chat_json(self, messages: List[Dict[str, str]], *, temperature: float = 0.7) -> dict:
         ...
 
+    async def chat_json_schema(self, messages: List[Dict[str, str]], schema: dict, *, temperature: float = 0.4) -> dict:
+        """结构化输出：用 JSON Schema 约束模型产出。默认回退到 chat_json，
+        保证第三方适配器不实现也不影响既有链路；OpenAI 兼容适配器覆盖此方法
+        以传 response_format.json_schema。"""
+        return await self.chat_json(messages, temperature=temperature)
+
     @abstractmethod
     async def chat_text(self, messages: List[Dict[str, str]], *, temperature: float = 0.8) -> str:
         ...
