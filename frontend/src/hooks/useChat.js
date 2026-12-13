@@ -13,6 +13,7 @@ export function useChat({ conversationId, onTitle }) {
   // 随会话切换/新一轮发送清空；不落消息数组，不进导出，避免污染历史记录。
   const [safety, setSafety] = useState(null);
   const loadSeq = useRef(0);
+  const activeStream = useRef(null);
   // 回调放 ref：ChatView 传的是内联函数，进依赖会让 send 每次渲染都重建。
   const titleCb = useRef(onTitle);
   titleCb.current = onTitle;
@@ -43,14 +44,25 @@ export function useChat({ conversationId, onTitle }) {
     load(conversationId);
   }, [conversationId, load]);
 
+  useEffect(() => {
+    activeStream.current?.abort();
+    activeStream.current = null;
+    setSending(false);
+    return () => {
+      activeStream.current?.abort();
+      activeStream.current = null;
+    };
+  }, [conversationId]);
+
   // 发送与「重新生成」共用同一套 SSE 消费：差异只在首帧动作与失败回滚。
   // tempAsstId 是流式占位气泡的临时 id，done 时被库里的真实 id 顶替。
-  const consume = useCallback(async ({ path, body, tempAsstId, onMeta }) => {
+  const consume = useCallback(async ({ path, body, tempAsstId, onMeta, signal }) => {
     let acc = "";
     let streamFailed = false;
     try {
       await streamSSE(path, {
         body,
+        signal,
         onEvent: (event, data) => {
           if (event === "meta") {
             onMeta?.(data);
@@ -81,6 +93,7 @@ export function useChat({ conversationId, onTitle }) {
         },
       });
     } catch (e) {
+      if (e.name === "AbortError") return false;
       streamFailed = true;
       setError(e.code === "QUOTA_EXCEEDED" ? "今日对话次数已用尽，明天再聊吧" : e.message);
     }
@@ -96,6 +109,8 @@ export function useChat({ conversationId, onTitle }) {
       setSafety(null);
       const tempUserId = `tmp-u-${Date.now()}`;
       const tempAsstId = `tmp-a-${Date.now()}`;
+      const controller = new AbortController();
+      activeStream.current = controller;
       setMessages((prev) => [
         ...prev,
         { id: tempUserId, role: "user", content: text, pending: true, created_at: new Date().toISOString() },
@@ -105,6 +120,7 @@ export function useChat({ conversationId, onTitle }) {
         path: `/conversations/${conversationId}/messages/stream`,
         body: { content: text },
         tempAsstId,
+        signal: controller.signal,
         onMeta: (data) => {
           setMessages((prev) => [
             ...prev.map((m) => (m.id === tempUserId ? { ...data.user_message } : m)),
@@ -115,6 +131,8 @@ export function useChat({ conversationId, onTitle }) {
         },
       });
 
+      if (activeStream.current !== controller) return;
+      activeStream.current = null;
       // 失败清理：移除占位消息（后端 error 事件时已回滚用户消息）
       if (failed) {
         setMessages((prev) => prev.filter((m) => m.id !== tempUserId && m.id !== tempAsstId));
@@ -138,6 +156,8 @@ export function useChat({ conversationId, onTitle }) {
     setSending(true);
     setError(null);
     const tempAsstId = `tmp-r-${Date.now()}`;
+    const controller = new AbortController();
+    activeStream.current = controller;
     setMessages((prev) => [
       ...prev.slice(0, idx),
       { id: tempAsstId, role: "assistant", content: "", pending: true, created_at: new Date().toISOString() },
@@ -147,8 +167,11 @@ export function useChat({ conversationId, onTitle }) {
       path: `/conversations/${conversationId}/messages/regenerate`,
       body: {},
       tempAsstId,
+      signal: controller.signal,
     });
 
+    if (activeStream.current !== controller) return;
+    activeStream.current = null;
     // 失败时后端已把旧回复按原 id 插回，前端同步还原，避免回复凭空消失。
     if (failed) setMessages((prev) => prev.map((m) => (m.id === tempAsstId ? oldReply : m)));
     setSending(false);

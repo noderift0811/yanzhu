@@ -37,8 +37,35 @@ def check_quota(conn: sqlite3.Connection, user: Any, kind: str) -> None:
 
 
 def consume_quota(conn: sqlite3.Connection, user_id: str, kind: str) -> None:
-    field = "quota_gen_used" if kind == "gen" else "quota_chat_used"
-    conn.execute(f"UPDATE users SET {field} = {field} + 1 WHERE id=?", (user_id,))
+    used_field, limit_field = (
+        ("quota_gen_used", "quota_gen_daily")
+        if kind == "gen"
+        else ("quota_chat_used", "quota_chat_daily")
+    )
+    current = conn.execute(
+        f"SELECT {limit_field}, quota_reset_at FROM users WHERE id=?", (user_id,)
+    ).fetchone()
+    if current is None:
+        return
+    cur = conn.execute(
+        f"UPDATE users SET {used_field}={used_field}+1 "
+        f"WHERE id=? AND quota_reset_at=? AND {used_field}<{limit_field}",
+        (user_id, current["quota_reset_at"]),
+    )
+    if cur.rowcount == 1:
+        return
+    fresh = conn.execute(
+        f"SELECT {limit_field}, quota_reset_at FROM users WHERE id=?", (user_id,)
+    ).fetchone()
+    if fresh is None:
+        return
+    label = "生成" if kind == "gen" else "对话"
+    raise ApiError(
+        429,
+        "QUOTA_EXCEEDED",
+        f"今日{label}次数已用尽（{fresh[limit_field]} 次/日）",
+        {"quota_reset_at": fresh["quota_reset_at"]},
+    )
 
 
 def log_llm_call(
@@ -53,9 +80,7 @@ def log_llm_call(
 ) -> None:
     """记录一次 LLM 调用。观测性日志——写入失败必须静默，绝不能打断业务。
 
-    SQLite 单写者下，chat 的 SSE 长事务尚未提交时，并发装修/生成写 llm_calls
-    会撞上 `database is locked`（busy_timeout 对「读事务升级为写」不生效）。
-    日志丢一条无妨，让请求 500 才是真问题。
+    SQLite 写竞争可能导致观测日志写入失败；日志丢一条无妨，让业务请求失败才是真问题。
     """
     from datetime import datetime, timezone
 

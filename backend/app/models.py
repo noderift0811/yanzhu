@@ -192,6 +192,8 @@ def _migrate(conn) -> None:
 
 def init_db() -> None:
     with db_session() as conn:
+        # WAL is persistent for the database; configure it once at startup, not per request.
+        conn.execute("PRAGMA journal_mode=WAL")
         for stmt in SCHEMA_SQL:
             conn.execute(stmt)
         _migrate(conn)

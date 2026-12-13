@@ -2,14 +2,18 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import sqlite3
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import get_settings, validate_production_settings
+from .db import connect
 from .demo import ensure_demo_user
 from .errors import install_error_handlers
 from .localtime import TZ_HEADER, parse_tz_offset, reset_tz_offset, set_tz_offset
+from .llm.openai_compat import close_http_client
 from .models import init_db
 from .pipeline.knowledge import validate_knowledge
 from .pipeline.presets import validate_presets
@@ -30,7 +34,10 @@ async def lifespan(_: FastAPI):
     errors = validate_presets() + validate_knowledge()
     if errors:
         raise RuntimeError("场景自检失败: " + "; ".join(errors))
-    yield
+    try:
+        yield
+    finally:
+        await close_http_client()
 
 
 def create_app() -> FastAPI:
@@ -63,6 +70,13 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     def health() -> dict:
+        conn = connect()
+        try:
+            conn.execute("SELECT 1").fetchone()
+        except sqlite3.Error as e:
+            raise HTTPException(status_code=503, detail="database unavailable") from e
+        finally:
+            conn.close()
         return {"status": "ok", "app_env": get_settings().app_env}
 
     return app

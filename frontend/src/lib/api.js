@@ -105,7 +105,7 @@ export async function request(path, opts = {}, retried = false) {
 
 // SSE 流式请求：POST + fetch ReadableStream（EventSource 只支持 GET）。
 // onEvent(event, data) 逐事件回调；HTTP 层错误（含 401 刷新重试一次）抛 ApiError。
-export async function streamSSE(path, { method = "POST", body, onEvent }) {
+export async function streamSSE(path, { method = "POST", body, onEvent, signal }) {
   if (!accessToken && refreshToken) await tryRefresh();
   const doFetch = async (retried) => {
     const headers = { "Content-Type": "application/json", [TZ_HEADER]: TZ_OFFSET };
@@ -114,6 +114,7 @@ export async function streamSSE(path, { method = "POST", body, onEvent }) {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
     if (res.status === 401 && !retried) {
       if (await tryRefresh()) return doFetch(true);

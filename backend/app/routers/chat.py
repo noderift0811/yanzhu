@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import sqlite3
 import time
@@ -148,20 +149,39 @@ def _reply_events(
             log_llm_call(conn, user["id"], "persona", adapter.name, adapter.cfg.model, int((time.monotonic() - started) * 1000), "error", str(e))
             if on_error:
                 on_error()
+            conn.commit()
             yield _sse("error", {"message": f"人格 AI 调用失败: {e}"})
             return
+
+        except asyncio.CancelledError:
+            log_llm_call(
+                conn, user["id"], "persona", adapter.name, adapter.cfg.model,
+                int((time.monotonic() - started) * 1000), "cancelled",
+            )
+            if on_error:
+                on_error()
+            conn.commit()
+            raise
 
         reply = "".join(chunks).strip() or "……"
         log_llm_call(conn, user["id"], "persona", adapter.name, adapter.cfg.model, int((time.monotonic() - started) * 1000), "ok", "")
         tokens = max(1, len(reply) // 2)
         now2 = _utcnow()
+        try:
+            consume_quota(conn, user["id"], "chat")
+        except ApiError as e:
+            if on_error:
+                on_error()
+            conn.commit()
+            yield _sse("error", {"message": e.message})
+            return
         cur2 = conn.execute(
             "INSERT INTO messages (conversation_id, role, content, tokens, created_at) VALUES (?,?,?,?,?)",
             (conversation_id, "assistant", reply, tokens, now2),
         )
         conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now2, conversation_id))
-        consume_quota(conn, user["id"], "chat")
         fresh = conn.execute("SELECT quota_chat_used, quota_chat_daily FROM users WHERE id=?", (user["id"],)).fetchone()
+        conn.commit()
         yield _sse("done", {
             "assistant_message": {"id": cur2.lastrowid, "role": "assistant", "content": reply, "tokens": tokens, "created_at": now2},
             "quota": {"chat_used": fresh["quota_chat_used"], "chat_daily": fresh["quota_chat_daily"]},
@@ -178,6 +198,7 @@ def _reply_events(
                 scene=persona["scene_id"] or "",
             )
             log_llm_call(conn, user["id"], "suggest", adapter.name, adapter.cfg.model, 0, "ok", "")
+            conn.commit()
             yield _sse("suggestions", {"questions": questions})
         except Exception:  # noqa: BLE001 - 追问失败不该影响已完成的回复
             pass
@@ -299,6 +320,8 @@ async def send_message_stream(
     record_fact(conn, persona["id"], body.content)  # 长期记忆：关键背景跨会话记住，不耗配额
     messages = _chat_context(conn, conversation_id, persona, user)
     adapter = get_adapter("persona")
+    # Release SQLite's writer lock before waiting on the upstream model.
+    conn.commit()
 
     def rollback() -> None:
         # 失败时用户消息不该留在库里；首句标题随消息一起撤销，等下次成功再定。
@@ -345,23 +368,43 @@ async def send_message(
     messages = _chat_context(conn, conversation_id, persona, user)
 
     adapter = get_adapter("persona")
+    # Persist the user turn, then let other requests write while the model responds.
+    conn.commit()
     started = time.monotonic()
     try:
         reply = await adapter.chat_text(messages)
         status, err = "ok", ""
+    except asyncio.CancelledError:
+        conn.execute("DELETE FROM messages WHERE id=?", (user_msg["id"],))
+        if title:
+            conn.execute("UPDATE conversations SET title=? WHERE id=?", (DEFAULT_TITLE, conv["id"]))
+        conn.commit()
+        raise
     except Exception as e:  # noqa: BLE001 - 上游错误统一转 502
+        conn.execute("DELETE FROM messages WHERE id=?", (user_msg["id"],))
+        if title:
+            conn.execute("UPDATE conversations SET title=? WHERE id=?", (DEFAULT_TITLE, conv["id"]))
+        conn.commit()
         raise ApiError(502, "LLM_UPSTREAM_ERROR", f"人格 AI 调用失败: {e}")
     latency = int((time.monotonic() - started) * 1000)
     log_llm_call(conn, user["id"], "persona", adapter.name, adapter.cfg.model, latency, status, err)
 
     tokens = max(1, len(reply) // 2)
     now2 = _utcnow()
+    try:
+        consume_quota(conn, user["id"], "chat")
+    except ApiError:
+        conn.rollback()
+        conn.execute("DELETE FROM messages WHERE id=?", (user_msg["id"],))
+        if title:
+            conn.execute("UPDATE conversations SET title=? WHERE id=?", (DEFAULT_TITLE, conv["id"]))
+        conn.commit()
+        raise
     cur2 = conn.execute(
         "INSERT INTO messages (conversation_id, role, content, tokens, created_at) VALUES (?,?,?,?,?)",
         (conversation_id, "assistant", reply, tokens, now2),
     )
     conn.execute("UPDATE conversations SET updated_at=? WHERE id=?", (now2, conversation_id))
-    consume_quota(conn, user["id"], "chat")
     return {
         "user_message": user_msg,
         "title": title,
@@ -407,6 +450,9 @@ async def regenerate_message(
     messages = _chat_context(conn, conversation_id, persona, user)
     last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
     adapter = get_adapter("persona")
+    # The old reply is retained in memory and restored on failure; don't hold a write lock
+    # while waiting for the replacement from the model.
+    conn.commit()
 
     def restore() -> None:
         conn.execute(

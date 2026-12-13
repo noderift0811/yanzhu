@@ -7,6 +7,24 @@ import httpx
 
 from .base import BaseAdapter
 
+_client: httpx.AsyncClient | None = None
+
+
+def _http_client() -> httpx.AsyncClient:
+    global _client
+    if _client is None or _client.is_closed:
+        _client = httpx.AsyncClient(
+            limits=httpx.Limits(max_connections=100, max_keepalive_connections=20)
+        )
+    return _client
+
+
+async def close_http_client() -> None:
+    global _client
+    if _client is not None:
+        await _client.aclose()
+        _client = None
+
 
 def _parse_json_content(content: str) -> dict:
     """容错解析：剥离 ```json 围栏。"""
@@ -44,10 +62,11 @@ class OpenAICompatAdapter(BaseAdapter):
         return payload
 
     async def chat_json(self, messages: List[Dict[str, str]], *, temperature: float = 0.7) -> dict:
-        async with httpx.AsyncClient(timeout=90) as client:
-            resp = await client.post(self._url(), headers=self._headers(), json=self._payload(messages, temperature))
-            resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"]["content"]
+        resp = await _http_client().post(
+            self._url(), headers=self._headers(), json=self._payload(messages, temperature), timeout=90
+        )
+        resp.raise_for_status()
+        content = resp.json()["choices"][0]["message"]["content"]
         return _parse_json_content(content)
 
     async def chat_json_schema(self, messages: List[Dict[str, str]], schema: dict, *, temperature: float = 0.4) -> dict:
@@ -55,40 +74,40 @@ class OpenAICompatAdapter(BaseAdapter):
             "type": "json_schema",
             "json_schema": {"name": "code_patch", "strict": True, "schema": schema},
         }
-        async with httpx.AsyncClient(timeout=120) as client:
-            resp = await client.post(
-                self._url(), headers=self._headers(),
-                json=self._payload(messages, temperature, response_format=response_format),
-            )
-            resp.raise_for_status()
-            content = resp.json()["choices"][0]["message"]["content"]
+        resp = await _http_client().post(
+            self._url(), headers=self._headers(),
+            json=self._payload(messages, temperature, response_format=response_format), timeout=120,
+        )
+        resp.raise_for_status()
+        content = resp.json()["choices"][0]["message"]["content"]
         return _parse_json_content(content)
 
     async def chat_text(self, messages: List[Dict[str, str]], *, temperature: float = 0.8) -> str:
-        async with httpx.AsyncClient(timeout=90) as client:
-            resp = await client.post(self._url(), headers=self._headers(), json=self._payload(messages, temperature))
-            resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"] or ""
+        resp = await _http_client().post(
+            self._url(), headers=self._headers(), json=self._payload(messages, temperature), timeout=90
+        )
+        resp.raise_for_status()
+        return resp.json()["choices"][0]["message"]["content"] or ""
 
     async def chat_stream(self, messages: List[Dict[str, str]], *, temperature: float = 0.8) -> AsyncIterator[str]:
-        async with httpx.AsyncClient(timeout=180) as client:
-            async with client.stream(
-                "POST", self._url(), headers=self._headers(), json=self._payload(messages, temperature, stream=True)
-            ) as resp:
-                resp.raise_for_status()
-                async for line in resp.aiter_lines():
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-                    delta = chunk.get("choices", [{}])[0].get("delta", {}).get("content")
-                    if delta:
-                        yield delta
+        async with _http_client().stream(
+            "POST", self._url(), headers=self._headers(),
+            json=self._payload(messages, temperature, stream=True), timeout=180,
+        ) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(data)
+                except json.JSONDecodeError:
+                    continue
+                delta = chunk.get("choices", [{}])[0].get("delta", {}).get("content")
+                if delta:
+                    yield delta
 
 
 class DeepSeekAdapter(OpenAICompatAdapter):

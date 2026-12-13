@@ -12,7 +12,6 @@ def connect() -> sqlite3.Connection:
     # check_same_thread=False：请求级短连接，允许依赖线程池与事件循环线程交接使用
     conn = sqlite3.connect(str(settings.db_file), timeout=15, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=15000")
     return conn
