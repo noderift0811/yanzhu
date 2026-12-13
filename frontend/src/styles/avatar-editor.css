@@ -40,7 +40,7 @@
   transition: background 0.16s;
 }
 
-.pf-av-opt:hover:not(:disabled) { background: var(--yz-paper-deep, rgba(193, 90, 60, 0.06)); }
+.pf-av-opt:hover:not(:disabled) { background: var(--yz-paper-deep, rgba(53, 108, 88, 0.08)); }
 .pf-av-opt:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .pf-av-opt-icon {

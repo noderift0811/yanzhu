@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Space, Typography } from "antd";
-import { useNavigate } from "react-router-dom";
+import { Button, Space } from "antd";
+import { useLocation, useNavigate } from "react-router-dom";
 import { authStore, request } from "../lib/api.js";
 import { resetMe } from "../lib/me.js";
 
 // 非聊天页的公共头部：品牌 + 配额 + 人格库 + 退出
 export default function AppHeader({ right }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [quota, setQuota] = useState(null);
 
   const loadQuota = useCallback(() => {
@@ -35,10 +36,16 @@ export default function AppHeader({ right }) {
 
   return (
     <header className="pf-app-header">
-      <div className="pf-brand" onClick={() => navigate("/")} role="presentation" title="言筑 · 未命名者">
+      <button
+        type="button"
+        className="pf-brand"
+        onClick={() => navigate("/")}
+        title="返回言筑工作台"
+        aria-label="返回言筑工作台"
+      >
         <span className="pf-brand-mark">言</span>
-        <Typography.Text strong>言筑</Typography.Text>
-      </div>
+        <span className="pf-brand-name">言筑</span>
+      </button>
       <Space>
         {right}
         {quota && (
@@ -46,7 +53,12 @@ export default function AppHeader({ right }) {
             生成 {quota.genLeft} · 对话 {quota.chatLeft}
           </span>
         )}
-        <Button size="small" type="text" onClick={() => navigate("/personas")}>
+        <Button
+          size="small"
+          type="text"
+          aria-current={pathname === "/personas" ? "page" : undefined}
+          onClick={() => navigate("/personas")}
+        >
           人格库
         </Button>
         <Button size="small" type="text" onClick={logout}>

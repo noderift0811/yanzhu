@@ -1,44 +1,44 @@
-/* 言筑 YanZhu 全局样式：零外部资源，主题由 CSS 自定义属性驱动 */
+/* 言筑 YanZhu 产品界面：语义颜色由 CSS 自定义属性驱动 */
 
 /* ============================================================
-   设计 token ·「纸感手作」
+   设计 token ·「创作工作室」
    外壳（登录 / 选场景 / 工坊 / 人格库 / 工作台）统一用 --yz-*；
    16 套骨架仍由各自的 --pf-* 主题驱动，两套互不覆盖——
-   外壳是装作品的纸匣，作品本身保留 AI 生成的风格。
+   产品工具使用矿物灰绿与深松绿，生成作品保留各自的风格。
    ============================================================ */
 :root {
-  /* 纸与墨 */
-  --yz-paper: #f6f1e8;
-  --yz-paper-deep: #efe7d9;
-  --yz-card: #fffdf8;
-  --yz-ink: #2e2a25;
-  --yz-ink-2: #6f6459;
-  --yz-ink-3: #9b8e7f;
+  color-scheme: light;
+  --yz-paper: #f2f5f2;
+  --yz-paper-deep: #e8eee9;
+  --yz-card: #fbfcfb;
+  --yz-ink: #1d2b24;
+  --yz-ink-2: #56675d;
+  --yz-ink-3: #75847b;
+  --yz-ink-soft: #75847b;
 
   /* 线 */
-  --yz-line: #e6dccc;
-  --yz-line-strong: #d5c7b2;
+  --yz-line: #dce5df;
+  --yz-line-strong: #c6d3ca;
 
-  /* 赤陶主色 + 墨青辅色 + 印章红 */
-  --yz-brand: #b0563a;
-  --yz-brand-deep: #93452e;
-  --yz-brand-soft: #f7e9df;
-  --yz-pine: #3f5d54;
-  --yz-pine-soft: #e8efe9;
-  --yz-seal: #b3402f;
+  /* 深松绿作为唯一品牌强调色，危险状态使用独立语义色 */
+  --yz-brand: #356c58;
+  --yz-brand-deep: #285543;
+  --yz-brand-soft: #e2efe7;
+  --yz-pine: #356c58;
+  --yz-pine-soft: #e2efe7;
+  --yz-seal: #ad5144;
 
-  /* 字 */
-  --yz-font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --yz-font-body: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* 中文优先使用系统无衬线，保持长时间阅读的清晰度 */
+  --yz-font-serif: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --yz-font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 
-  /* 形 */
-  --yz-r-sm: 6px;
-  --yz-r-md: 10px;
-  --yz-r-lg: 16px;
+  /* 柔和矩形：容器 18px，常用控件 12px，小标签 8px */
+  --yz-r-sm: 8px;
+  --yz-r-md: 12px;
+  --yz-r-lg: 18px;
 
-  /* 暖色投影：冷灰投影会让纸面发脏 */
-  --yz-shadow-1: 0 1px 2px rgba(84, 62, 44, 0.05), 0 3px 10px rgba(84, 62, 44, 0.05);
-  --yz-shadow-2: 0 2px 4px rgba(84, 62, 44, 0.06), 0 12px 30px rgba(84, 62, 44, 0.09);
+  --yz-shadow-1: 0 1px 2px rgba(30, 55, 42, 0.04), 0 5px 16px rgba(30, 55, 42, 0.045);
+  --yz-shadow-2: 0 4px 10px rgba(30, 55, 42, 0.06), 0 18px 38px rgba(30, 55, 42, 0.1);
 }
 
 * {
@@ -50,15 +50,10 @@ body {
   background: var(--yz-paper);
   color: var(--yz-ink);
   font-family: var(--yz-font-body);
-  /* 极淡的横向纸纹，肉眼几乎不可见，但大面积底色不再是死平一块 */
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(120, 96, 70, 0.018) 0 1px,
-    transparent 1px 4px
-  );
+  background-image: radial-gradient(ellipse at 12% 0%, rgba(53, 108, 88, 0.055), transparent 38%);
 }
 
-/* 标题用衬线：人格/书信/陪伴的温度主要靠字腔，不靠插画 */
+/* 产品壳层使用一致的无衬线标题，角色页面继续使用各自的骨架字体。 */
 .pf-home .ant-typography h1,
 .pf-home h1.ant-typography,
 .pf-home h2.ant-typography,
@@ -77,6 +72,7 @@ body {
 
 #root {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .pf-boot {
@@ -118,12 +114,19 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.pf-brand .ant-typography {
+.pf-brand-name {
   font-family: var(--yz-font-serif);
   font-size: 19px;
+  font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--yz-ink);
 }
@@ -267,62 +270,6 @@ body {
   opacity: 0.75;
 }
 
-.pf-auth-sketch {
-  display: inline-block;
-  padding: 12px 16px 16px;
-  border: 1px solid var(--yz-line);
-  border-radius: var(--yz-r-md);
-  background: var(--yz-card);
-  box-shadow: var(--yz-shadow-1);
-  transform: rotate(-1.1deg);
-}
-
-.pf-sketch-label {
-  display: block;
-  margin-bottom: 10px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--yz-ink-3);
-}
-
-.pf-sketch-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 208px;
-  padding: 12px;
-  border: 1.5px dashed var(--yz-line-strong);
-  border-radius: 8px;
-}
-
-.pf-sketch-line {
-  display: block;
-  height: 7px;
-  border-radius: 3px;
-  background: var(--yz-paper-deep);
-}
-
-.pf-sketch-line.w60 { width: 60%; }
-.pf-sketch-line.w90 { width: 90%; }
-.pf-sketch-line.w75 { width: 75%; }
-
-.pf-sketch-swatches {
-  display: flex;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.pf-sketch-swatches b {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--yz-brand);
-}
-
-.pf-sketch-swatches b:nth-child(2) { background: var(--yz-pine); }
-.pf-sketch-swatches b:nth-child(3) { background: #d9a441; }
-
 .pf-auth-card {
   width: 100%;
   border: 1px solid var(--yz-line);
@@ -418,8 +365,7 @@ body {
     margin-bottom: 0;
   }
 
-  .pf-auth-points,
-  .pf-auth-sketch {
+  .pf-auth-points {
     display: none;
   }
 
@@ -428,10 +374,10 @@ body {
   }
 }
 
-/* 品牌印章色 Tag：纸感外壳里不再用 antd 预设彩色（geekblue 等与暖纸打架） */
+/* 品牌 Tag 使用统一主题色，避免 Ant Design 默认色与产品配色冲突 */
 .yz-tag-brand {
   background: var(--yz-brand-soft);
-  border-color: rgba(176, 86, 58, 0.35);
+  border-color: var(--yz-line-strong);
   color: var(--yz-brand-deep);
 }
 
@@ -883,7 +829,7 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(31, 35, 40, 0.06);
+  border: 1px solid rgba(127, 127, 127, 0.2);
 }
 
 .pf-chat-header {
@@ -893,7 +839,7 @@ body {
   gap: 12px;
   padding: 12px 18px;
   background: var(--pf-surface, #fff);
-  border-bottom: 1px solid rgba(31, 35, 40, 0.07);
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
   flex-wrap: wrap;
 }
 
@@ -983,7 +929,7 @@ body {
 
 /* 可编辑态：点头像弹配置浮层。hover 提示 + 右下角小铅笔 */
 .pf-avatar--editable { cursor: pointer; }
-.pf-avatar--editable:hover { box-shadow: 0 0 0 2px rgba(193, 90, 60, 0.5); }
+.pf-avatar--editable:hover { box-shadow: 0 0 0 2px var(--yz-brand); }
 
 .pf-avatar-edit {
   position: absolute;
@@ -1025,7 +971,7 @@ body {
 .pf-conv-bar {
   padding: 8px 18px;
   background: var(--pf-surface, #fff);
-  border-bottom: 1px solid rgba(31, 35, 40, 0.06);
+  border-bottom: 1px solid rgba(127, 127, 127, 0.2);
   overflow-x: auto;
 }
 
@@ -1442,7 +1388,7 @@ html:fullscreen {
 
 .pf-arch-badge {
   font-size: 11px;
-  color: var(--yz-ink-soft, #8a6a58);
+  color: var(--yz-ink-soft, #75847b);
   border: 1px solid rgba(140, 100, 80, 0.28);
   border-radius: 999px;
   padding: 1px 7px;
@@ -1454,7 +1400,7 @@ html:fullscreen {
   gap: 10px;
   flex-wrap: wrap;
   font-size: 12px;
-  color: var(--yz-ink-soft, #8a6a58);
+  color: var(--yz-ink-soft, #75847b);
 }
 
 .pf-arch-note {
@@ -1478,7 +1424,7 @@ html:fullscreen {
 .pf-arch-col-title {
   font-size: 12px;
   font-weight: 600;
-  color: var(--yz-ink-soft, #8a6a58);
+  color: var(--yz-ink-soft, #75847b);
   margin-bottom: 8px;
 }
 
@@ -1494,8 +1440,8 @@ html:fullscreen {
 }
 
 .pf-arch-conv.is-active {
-  background: rgba(156, 63, 40, 0.1);
-  color: var(--yz-brand-deep, #9c3f28);
+  background: var(--yz-brand-soft);
+  color: var(--yz-brand-deep);
 }
 
 .pf-arch-msgs {
@@ -1513,7 +1459,7 @@ html:fullscreen {
   justify-content: space-between;
   gap: 8px;
   font-size: 11px;
-  color: var(--yz-ink-soft, #8a6a58);
+  color: var(--yz-ink-soft, #75847b);
 }
 
 .pf-arch-msg-role {
@@ -1532,7 +1478,7 @@ html:fullscreen {
 }
 
 .pf-arch-msg-user .pf-arch-msg-text {
-  background: rgba(156, 63, 40, 0.08);
+  background: var(--yz-brand-soft);
 }
 
 .pf-arch-footer {
@@ -1560,6 +1506,423 @@ html:fullscreen {
 
   .pf-arch-msgs {
     max-height: 320px;
+  }
+}
+
+/* ---------- 创作工作室视觉系统 ---------- */
+
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--yz-brand);
+  outline-offset: 3px;
+}
+
+.pf-home {
+  max-width: 1240px;
+  padding-inline: clamp(16px, 3vw, 36px);
+}
+
+.pf-app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 68px;
+  flex-wrap: nowrap;
+  margin-bottom: 24px;
+  padding: 12px 0;
+  border-bottom-color: var(--yz-line);
+  background: color-mix(in srgb, var(--yz-paper) 92%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.pf-brand {
+  flex: none;
+}
+
+.pf-brand-mark {
+  border-radius: 9px;
+  background: var(--yz-brand);
+  box-shadow: none;
+  font-family: var(--yz-font-body);
+}
+
+.pf-brand-name,
+.pf-auth-brand-name,
+.pf-scene-brand-name,
+.pf-start-brand-name {
+  font-family: var(--yz-font-body);
+  letter-spacing: -0.02em;
+}
+
+.pf-page {
+  padding-top: 8px;
+}
+
+.pf-auth {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 56px 28px;
+}
+
+.pf-auth::before {
+  display: none;
+}
+
+.pf-auth-layout {
+  max-width: 1080px;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+  gap: clamp(48px, 8vw, 112px);
+}
+
+.pf-auth-headline {
+  max-width: 11em;
+  font-family: var(--yz-font-body);
+  font-size: clamp(34px, 4vw, 50px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+
+.pf-auth-lede {
+  max-width: 46ch;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.pf-auth-points {
+  display: grid;
+  gap: 8px;
+  margin-top: 28px;
+  font-size: 13px;
+}
+
+.pf-auth-points li::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--yz-brand);
+}
+
+.pf-auth-card,
+.pf-wizard,
+.pf-persona-card,
+.pf-scene-card {
+  border-color: var(--yz-line);
+  background: var(--yz-card);
+  box-shadow: var(--yz-shadow-1);
+}
+
+.pf-auth-card {
+  border-radius: 20px;
+  box-shadow: var(--yz-shadow-2);
+}
+
+.pf-auth-card .ant-card-body {
+  padding: 32px;
+}
+
+.pf-auth-title,
+.pf-scene-title,
+.pf-start-title,
+.pf-personas-head .ant-typography {
+  font-family: var(--yz-font-body);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.pf-auth-sub,
+.pf-auth-lede,
+.pf-scene-sub {
+  color: var(--yz-ink-2);
+}
+
+.pf-demo-account {
+  margin-top: 20px;
+  border-style: solid;
+  background: var(--yz-paper);
+}
+
+.pf-demo-cred code {
+  background: var(--yz-brand-soft);
+  color: var(--yz-brand-deep);
+}
+
+.pf-tag {
+  border-radius: var(--yz-r-sm);
+  box-shadow: none;
+}
+
+.pf-tag:hover,
+.pf-tag-on {
+  border-color: var(--yz-brand);
+  background: var(--yz-brand-soft);
+  color: var(--yz-brand-deep);
+}
+
+.pf-persona-card {
+  border-radius: 18px;
+}
+
+.pf-persona-card .ant-card-actions {
+  border-top-color: var(--yz-line);
+}
+
+.pf-persona-card .ant-card-actions > li {
+  border-inline-end-color: var(--yz-line);
+}
+
+.pf-personas-head {
+  margin-bottom: 22px;
+}
+
+.pf-personas-head .ant-typography {
+  font-size: 26px;
+}
+
+.pf-scene {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.pf-scene-card {
+  min-height: 236px;
+  border-radius: 16px;
+}
+
+.pf-scene-card:hover:not(.is-locked) {
+  transform: translateY(-2px);
+  border-color: var(--yz-brand);
+  box-shadow: var(--yz-shadow-2);
+}
+
+.pf-scene-card.is-on {
+  border-color: var(--yz-brand);
+  background: var(--yz-brand-soft);
+  box-shadow: inset 0 0 0 1px var(--yz-brand);
+}
+
+.pf-scene-name {
+  font-family: var(--yz-font-body);
+  letter-spacing: -0.02em;
+}
+
+.pf-scene-grid {
+  gap: 16px;
+}
+
+.pf-start {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-image: radial-gradient(ellipse at 80% 10%, rgba(53, 108, 88, 0.08), transparent 40%);
+}
+
+.pf-start-inner {
+  max-width: 940px;
+  text-align: left;
+  border-color: var(--yz-line);
+  border-radius: 24px;
+  box-shadow: var(--yz-shadow-2);
+}
+
+.pf-start-title {
+  max-width: 14em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.pf-start-lede {
+  max-width: 58ch;
+  color: var(--yz-ink-2);
+  line-height: 1.8;
+}
+
+.pf-start-actions {
+  align-items: flex-start;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.pf-boot {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--yz-paper);
+}
+
+.pf-chat {
+  border-radius: 18px;
+  box-shadow: var(--yz-shadow-1);
+}
+
+.pf-chat-header {
+  min-height: 64px;
+}
+
+.pf-chat-header .ant-btn,
+.pf-app-header .ant-btn {
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.pf-chat-header .ant-btn:active,
+.pf-app-header .ant-btn:active,
+.pf-auth-card .ant-btn:active {
+  transform: translateY(1px);
+}
+
+.cs-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--yz-paper);
+  color: var(--yz-ink);
+}
+
+.cs-main {
+  max-width: 1240px;
+  padding: 32px clamp(16px, 3vw, 36px) 64px;
+}
+
+.cs-instruction,
+.cs-panel {
+  border-color: var(--yz-line);
+  border-radius: 18px;
+  background: var(--yz-card);
+  box-shadow: var(--yz-shadow-1);
+}
+
+.cs-version.is-active {
+  background: var(--yz-brand-soft);
+  color: var(--yz-brand-deep);
+}
+
+.cs-version:focus-visible {
+  outline-color: var(--yz-brand);
+}
+
+.cs-versions li + li {
+  border-top-color: var(--yz-line);
+}
+
+.ag-build {
+  padding-top: 32px;
+}
+
+.ag-build-head {
+  margin-bottom: 28px;
+}
+
+.ag-build-title {
+  font-family: var(--yz-font-body);
+  letter-spacing: -0.025em;
+}
+
+.ag-steps,
+.ag-build-status {
+  border-color: var(--yz-line);
+  background: var(--yz-card);
+}
+
+.ag-step.is-running .ag-step-dot {
+  box-shadow: 0 0 0 4px var(--yz-brand-soft);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --yz-paper: #171f1b;
+    --yz-paper-deep: #202a24;
+    --yz-card: #202a24;
+    --yz-ink: #e6eee9;
+    --yz-ink-2: #b2c1b8;
+    --yz-ink-3: #8d9c93;
+    --yz-ink-soft: #8d9c93;
+    --yz-line: #35443b;
+    --yz-line-strong: #48594e;
+    --yz-brand: #78b493;
+    --yz-brand-deep: #a4d4b8;
+    --yz-brand-soft: #263d31;
+    --yz-pine: #78b493;
+    --yz-pine-soft: #263d31;
+    --yz-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.18), 0 5px 16px rgba(0, 0, 0, 0.12);
+    --yz-shadow-2: 0 4px 10px rgba(0, 0, 0, 0.2), 0 18px 38px rgba(0, 0, 0, 0.22);
+  }
+
+  body,
+  .pf-auth,
+  .pf-scene,
+  .pf-start,
+  .cs-root,
+  .pf-boot {
+    background-color: var(--yz-paper);
+    color: var(--yz-ink);
+  }
+
+  .pf-app-header {
+    background: color-mix(in srgb, var(--yz-paper) 92%, transparent);
+  }
+
+  .pf-demo-account,
+  .pf-rebuild-mode,
+  .ag-query {
+    background: var(--yz-paper-deep);
+  }
+
+  .cs-instruction,
+  .cs-panel {
+    background: var(--yz-card);
+    color: var(--yz-ink);
+  }
+
+  .cs-frame-wrap {
+    border-color: var(--yz-line);
+    background: var(--yz-paper-deep);
+  }
+
+  .cs-version-time,
+  .cs-violations {
+    color: var(--yz-ink-2);
+  }
+
+  .pf-arch-msg-text {
+    background: var(--yz-paper-deep);
+  }
+}
+
+@media (max-width: 768px) {
+  .pf-app-header {
+    flex-wrap: wrap;
+  }
+
+  .pf-auth {
+    padding: 28px 16px;
+  }
+
+  .pf-auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+    gap: 22px;
+  }
+
+  .pf-auth-card .ant-card-body {
+    padding: 24px;
+  }
+
+  .pf-start-inner {
+    padding: 36px 24px;
+  }
+
+  .pf-chat-header > .ant-space {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

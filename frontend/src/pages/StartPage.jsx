@@ -6,7 +6,6 @@ import PersonaBriefModal from "../components/PersonaBriefModal.jsx";
 import "../styles/start.css";
 
 // 开站页：登录后还没有主页面（人格）时的落点。
-// 专属网站模式的「空地」状态——品牌 + 三句话 + 一个开始搭建的入口。
 export default function StartPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,29 +25,45 @@ export default function StartPage() {
           <span className="pf-start-brand-name">言筑</span>
         </div>
 
-        <Typography.Title level={2} className="pf-start-title">
-          这里还没有你的专属页面
-        </Typography.Title>
+        <div className="pf-start-content">
+          <section className="pf-start-copy">
+            <Typography.Title level={2} className="pf-start-title">
+              先描述一个你想创造的角色
+            </Typography.Title>
+            <p className="pf-start-lede">
+              写下性格、关系和表达习惯。AI 会生成可聊天、可编辑的专属页面。
+            </p>
 
-        <div className="pf-start-lede">
-          <p>几个限定词，筑成一个能对话的人。</p>
-          <p>五步 Agent 链路逐步可见，16 套骨架长成不一样的界面。</p>
-          <p>把第一个搭起来——之后每次登录，都会直接回到它。</p>
-        </div>
+            <div className="pf-start-actions">
+              <Button
+                type="primary"
+                size="large"
+                onClick={() => (needScene ? navigate("/scene") : setCreateOpen(true))}
+              >
+                {needScene ? "选择创作场景" : "开始创建"}
+              </Button>
+              {!needScene && (
+                <Button size="large" type="text" onClick={() => navigate("/scene")}>
+                  查看创作场景
+                </Button>
+              )}
+            </div>
+          </section>
 
-        <div className="pf-start-actions">
-          <Button
-            type="primary"
-            size="large"
-            onClick={() => (needScene ? navigate("/scene") : setCreateOpen(true))}
-          >
-            {needScene ? "选择场景开始搭建" : "开始搭建"}
-          </Button>
-          {!needScene && (
-            <Button size="large" type="text" onClick={() => navigate("/scene")}>
-              或先换一个场景
-            </Button>
-          )}
+          <ol className="pf-start-flow" aria-label="创建流程">
+            <li>
+              <strong>写下角色设定</strong>
+              <span>选择性格、关系与表达方式</span>
+            </li>
+            <li>
+              <strong>查看 AI 构建过程</strong>
+              <span>检索、生成和校验步骤均可查看</span>
+            </li>
+            <li>
+              <strong>进入专属对话</strong>
+              <span>继续修改人格、外观和页面</span>
+            </li>
+          </ol>
         </div>
       </div>
 

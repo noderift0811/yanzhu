@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Col, Empty, Modal, Popconfirm, Row, Segmented, Space, Tooltip, Typography, message } from "antd";
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Dropdown,
+  Empty,
+  Modal,
+  Popconfirm,
+  Row,
+  Segmented,
+  Skeleton,
+  Space,
+  Tooltip,
+  Typography,
+  message,
+} from "antd";
 import {
   BgColorsOutlined,
   CodeOutlined,
   EditOutlined,
   HistoryOutlined,
   ImportOutlined,
+  MoreOutlined,
   ReloadOutlined,
   StarFilled,
   StarOutlined,
@@ -29,6 +46,7 @@ export default function PersonasPage() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [scope, setScope] = useState("active"); // active | archived
   const [activeCount, setActiveCount] = useState(0);
   const [archivedCount, setArchivedCount] = useState(0);
@@ -46,13 +64,14 @@ export default function PersonasPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const data = await request(`/personas?scope=${scope}`);
       setItems(data.items || []);
       setActiveCount(data.active_count ?? 0);
       setArchivedCount(data.archived_count ?? 0);
     } catch (e) {
-      message.error(e.message);
+      setLoadError(e.message);
     } finally {
       setLoading(false);
     }
@@ -87,6 +106,22 @@ export default function PersonasPage() {
   const openRename = (p) => {
     setRenameTarget(p);
     setRenameValue(p.name || "");
+  };
+
+  const runCardAction = (key, p) => {
+    if (key === "rename") openRename(p);
+    else if (key === "codegen") navigate(`/code-studio/${p.id}`);
+    else if (key === "regen") setRegenTarget(p);
+    else if (key === "delete") {
+      Modal.confirm({
+        title: "删除这个人格？",
+        content: "关联会话和消息也会一并删除，且无法恢复。",
+        okText: "删除",
+        okType: "danger",
+        cancelText: "取消",
+        onOk: () => remove(p.id),
+      });
+    }
   };
 
   const rename = async () => {
@@ -146,7 +181,23 @@ export default function PersonasPage() {
           />
         </div>
         {loading ? (
-          <div className="pf-chat-loading">正在加载…</div>
+          <Row gutter={[16, 16]} aria-label="正在加载人格">
+            {Array.from({ length: 3 }, (_, i) => (
+              <Col key={i} xs={24} sm={12} md={8}>
+                <Card className="pf-persona-card pf-persona-skeleton">
+                  <Skeleton active avatar paragraph={{ rows: 3 }} />
+                </Card>
+              </Col>
+            ))}
+          </Row>
+        ) : loadError ? (
+          <Alert
+            type="error"
+            showIcon
+            message="人格列表暂时无法加载"
+            description={loadError}
+            action={<Button size="small" onClick={load}>重试</Button>}
+          />
         ) : items.length === 0 ? (
           archived ? (
             <Empty description="还没有归档的人格。切换场景时，旧场景的人格会收进这里，随时可以翻出来回看" />
@@ -191,43 +242,26 @@ export default function PersonasPage() {
                           </Popconfirm>,
                         ]
                       : [
-                          <Button key="open" type="link" size="small" onClick={() => navigate(`/chat/${p.id}`)}>
-                            进入聊天
+                          <Button key="open" type="primary" size="small" onClick={() => navigate(`/chat/${p.id}`)}>
+                            打开对话
                           </Button>,
-                          <Button key="rename" type="link" size="small" icon={<EditOutlined />} onClick={() => openRename(p)}>
-                            改名
-                          </Button>,
-                          <Button
-                            key="codegen"
-                            type="link"
-                            size="small"
-                            icon={<CodeOutlined />}
-                            onClick={() => navigate(`/code-studio/${p.id}`)}
-                            title="把人格编译成界面补丁，沙箱预览后再采用"
+                          <Dropdown
+                            key="more"
+                            trigger={["click"]}
+                            menu={{
+                              items: [
+                                { key: "rename", label: "重命名", icon: <EditOutlined /> },
+                                { key: "codegen", label: "代码工作台", icon: <CodeOutlined /> },
+                                { key: "regen", label: "重新生成", icon: <ReloadOutlined /> },
+                                { key: "delete", label: "删除", danger: true },
+                              ],
+                              onClick: ({ key }) => runCardAction(key, p),
+                            }}
                           >
-                            代码工作台
-                          </Button>,
-                          <Button
-                            key="regen"
-                            type="link"
-                            size="small"
-                            icon={<ReloadOutlined />}
-                            onClick={() => setRegenTarget(p)}
-                          >
-                            重新生成
-                          </Button>,
-                          <Popconfirm
-                            key="del"
-                            title="删除这个人格？"
-                            description="其会话与消息将一并删除"
-                            okText="删除"
-                            cancelText="取消"
-                            onConfirm={() => remove(p.id)}
-                          >
-                            <Button type="link" size="small" danger>
-                              删除
+                            <Button type="text" size="small" icon={<MoreOutlined />} aria-label={`${p.name}的更多操作`}>
+                              更多
                             </Button>
-                          </Popconfirm>,
+                          </Dropdown>,
                         ]
                   }
                 >

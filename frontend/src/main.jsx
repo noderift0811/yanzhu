@@ -1,7 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { ConfigProvider } from "antd";
+import { ConfigProvider, theme } from "antd";
 import zhCN from "antd/locale/zh_CN";
+import { useSyncExternalStore } from "react";
 import "antd/dist/reset.css";
 import App from "./App.jsx";
 import "./styles/theme.css";
@@ -12,34 +13,48 @@ import "./styles/picker.css";
 import "./styles/agent.css";
 import "./styles/scene.css";
 
-// 外壳的 antd 主题与 theme.css 的 --yz-* 同源：不在这里统一，
-// 按钮/输入框/开关会一直是 antd 默认蓝，和纸感外壳打架。
-// 16 套骨架的颜色由各自的 --pf-* 内联变量接管，不受这里影响。
-const paperTheme = {
-  token: {
-    colorPrimary: "#b0563a",
-    colorInfo: "#b0563a",
-    colorLink: "#b0563a",
-    colorTextBase: "#2e2a25",
-    colorBgBase: "#fffdf8",
-    colorBorder: "#e6dccc",
-    colorBorderSecondary: "#efe7d9",
-    borderRadius: 8,
-    fontFamily:
-      '-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
-  },
-  components: {
-    Button: { fontWeight: 500 },
-    Card: { borderRadiusLG: 14 },
-    Tabs: { itemSelectedColor: "#93452e", inkBarColor: "#b0563a" },
-    Switch: { colorPrimary: "#3f5d54", colorPrimaryHover: "#334b44" },
-  },
+// Ant Design follows the system scheme; the 16 persona skeleton themes remain isolated.
+const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+const subscribeColorScheme = (callback) => {
+  colorScheme.addEventListener("change", callback);
+  return () => colorScheme.removeEventListener("change", callback);
 };
+const getColorScheme = () => colorScheme.matches;
+
+function AppTheme({ children }) {
+  const isDark = useSyncExternalStore(subscribeColorScheme, getColorScheme, () => false);
+  const appTheme = {
+    algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+    token: {
+      colorPrimary: "#356c58",
+      colorInfo: "#356c58",
+      colorLink: "#356c58",
+      colorTextBase: isDark ? "#e6eee9" : "#1d2b24",
+      colorBgBase: isDark ? "#171f1b" : "#f2f5f2",
+      colorBorder: isDark ? "#35443b" : "#d7e1da",
+      colorBorderSecondary: isDark ? "#2a3830" : "#e4ebe6",
+      borderRadius: 10,
+      fontFamily:
+        '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+    },
+    components: {
+      Button: { fontWeight: 600, controlHeight: 40 },
+      Card: { borderRadiusLG: 18 },
+      Tabs: { itemSelectedColor: "#285543", inkBarColor: "#356c58" },
+      Switch: { colorPrimary: "#356c58", colorPrimaryHover: "#285543" },
+    },
+  };
+  return (
+    <ConfigProvider locale={zhCN} theme={appTheme}>
+      {children}
+    </ConfigProvider>
+  );
+}
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <ConfigProvider locale={zhCN} theme={paperTheme}>
+    <AppTheme>
       <App />
-    </ConfigProvider>
+    </AppTheme>
   </React.StrictMode>
 );

@@ -58,31 +58,16 @@ export default function LoginPage() {
             <span className="pf-auth-brand-en">YanZhu</span>
           </div>
           <h1 className="pf-auth-headline">
-            把几个词，
-            <br />
-            筑成一个能对话的人。
+            把角色设定，变成可以对话的页面。
           </h1>
           <p className="pf-auth-lede">
-            工程师 AI 把人格限定词扩写成结构化页面规格，
-            界面随之搭成——AI 的产物不是一段文字，而是界面本身。
+            写下性格、关系和表达习惯。AI 会生成可对话、可调整、可导出的专属页面。
           </p>
           <ul className="pf-auth-points">
-            <li>五步 Agent 链路逐步可见，工具与证据都摊在页面上</li>
-            <li>五套场景各带语料与护栏，选一次就成为你的主场</li>
-            <li>16 套手工骨架，人格不同，长出来的界面也不同</li>
+            <li>生成过程逐步可见，包含检索、校验与安全护栏</li>
+            <li>随时修改角色、主题与页面结构，不必从头开始</li>
+            <li>保存聊天记录或导出完整页面，继续在站外使用</li>
           </ul>
-          {/* 一张「正在被搭出来」的小样：呼应产品的核心动作，纯 CSS，无图片 */}
-          <div className="pf-auth-sketch" aria-hidden="true">
-            <span className="pf-sketch-label">spec → 界面</span>
-            <div className="pf-sketch-box">
-              <i className="pf-sketch-line w60" />
-              <i className="pf-sketch-line w90" />
-              <i className="pf-sketch-line w75" />
-              <div className="pf-sketch-swatches">
-                <b /> <b /> <b />
-              </div>
-            </div>
-          </div>
         </section>
 
         <Card className="pf-auth-card">
@@ -90,7 +75,7 @@ export default function LoginPage() {
             {tab === "login" ? "欢迎回来" : "筑一个新人格"}
           </Typography.Title>
           <Typography.Paragraph type="secondary" className="pf-auth-sub">
-            登录后先选一个场景，之后的生成都受它约束
+            登录后选择创作场景，再开始搭建
           </Typography.Paragraph>
           <Tabs
             activeKey={tab}
@@ -124,7 +109,10 @@ export default function LoginPage() {
                 { min: 6, max: 64, message: "6-64 位" },
               ]}
             >
-              <Input.Password placeholder="至少 6 位" autoComplete="current-password" />
+              <Input.Password
+                placeholder="至少 6 位"
+                autoComplete={tab === "login" ? "current-password" : "new-password"}
+              />
             </Form.Item>
             <Button type="primary" htmlType="submit" block loading={loading}>
               {tab === "login" ? "登录" : "注册并进入"}

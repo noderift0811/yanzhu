@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Card, Modal, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Modal, Skeleton, Tag, Typography, message } from "antd";
 import { useNavigate } from "react-router-dom";
 import { request } from "../lib/api.js";
 import { chooseScene, formatSwitchAt, undoScene, useMe } from "../lib/me.js";
@@ -12,19 +12,23 @@ export default function ScenePage() {
   const me = useMe();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [pending, setPending] = useState(null); // { scene, isSwitch }
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
+    setLoading(true);
+    setLoadError("");
     request("/meta/presets", { auth: false })
       .then((d) => live && setItems(d.items || []))
-      .catch((e) => message.error(e.message))
+      .catch((e) => live && setLoadError(e.message))
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const chosen = me?.scene_chosen === true;
   // 未选场景时后端会回落 free，但那是兜底值、不是"已选"——高亮它会让引导页一开始就像选好了
@@ -70,16 +74,16 @@ export default function ScenePage() {
           <span className="pf-scene-brand-name">言筑</span>
         </div>
         <Typography.Title level={3} className="pf-scene-title">
-          {chosen ? `当前场景：${me?.scene_name || ""}` : "先选一个场景"}
+          {chosen ? `当前场景：${me?.scene_name || ""}` : "选择创作场景"}
         </Typography.Title>
         <Typography.Paragraph type="secondary" className="pf-scene-sub">
           {chosen
             ? me?.can_switch
-              ? "场景决定检索语料与安全边界。切换会把当前场景下的人格归档（不删除），可以再翻出来看。"
+              ? "场景会影响检索资料、生成方式和安全边界。切换后，当前场景的人格会归档，不会删除。"
               : `这个账号已锁定在「${me?.scene_name || ""}」，${
                   formatSwitchAt(me?.next_switch_at) || "冷却期结束后"
                 }可再切换一次。`
-            : "一个账号只做一件事：选定的场景决定 AI 用哪套语料、守哪套边界、默认长什么样。选定后 30 天内可改一次。"}
+            : "场景会影响 AI 使用的资料、生成方式和安全边界。选定后 30 天内可切换一次。"}
         </Typography.Paragraph>
         {me?.is_demo && (
           <div className="pf-scene-demo">
@@ -87,41 +91,67 @@ export default function ScenePage() {
           </div>
         )}
 
-        <div className="pf-scene-grid">
-          {items.map((p) => {
-            const on = p.id === current;
-            const locked = chosen && !me?.can_switch && !me?.is_demo && !on;
-            return (
-              <Card
-                key={p.id}
-                className={`pf-scene-card${on ? " is-on" : ""}${locked ? " is-locked" : ""}`}
-                onClick={() => pick(p, locked)}
-                hoverable={!locked && !on}
-              >
-                <span className="pf-scene-bar" style={{ background: p.accent }} />
-                <div className="pf-scene-head">
-                  <span className="pf-scene-name">{p.name}</span>
-                  {on && <Tag color="green">当前</Tag>}
-                  {locked && <Tag>冷却中</Tag>}
-                </div>
-                <div className="pf-scene-subtitle">{p.subtitle}</div>
-                <ul className="pf-scene-points">
-                  {(p.highlights || []).map((h) => (
-                    <li key={h}>{h}</li>
-                  ))}
-                </ul>
-                <div className="pf-scene-tags">
-                  {(p.tags || []).slice(0, 4).map((t) => (
-                    <Tag key={t}>{t}</Tag>
-                  ))}
-                  {!p.tags?.length && <span className="pf-scene-empty">不限标签</span>}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        {loadError ? (
+          <Alert
+            type="error"
+            showIcon
+            message="场景暂时无法加载"
+            description={loadError}
+            action={<Button size="small" onClick={() => setReloadKey((key) => key + 1)}>重试</Button>}
+          />
+        ) : (
+          <div className="pf-scene-grid" role="radiogroup" aria-label="创作场景">
+            {loading
+              ? Array.from({ length: 5 }, (_, i) => (
+                  <Card key={i} className="pf-scene-card pf-scene-skeleton" aria-hidden="true">
+                    <Skeleton active title={false} paragraph={{ rows: 4 }} />
+                  </Card>
+                ))
+              : items.map((p) => {
+                  const on = p.id === current;
+                  const locked = chosen && !me?.can_switch && !me?.is_demo && !on;
+                  return (
+                    <Card
+                      key={p.id}
+                      role="radio"
+                      aria-checked={on}
+                      aria-disabled={locked}
+                      tabIndex={0}
+                      className={`pf-scene-card${on ? " is-on" : ""}${locked ? " is-locked" : ""}`}
+                      onClick={() => pick(p, locked)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          pick(p, locked);
+                        }
+                      }}
+                      hoverable={!locked && !on}
+                    >
+                      <span className="pf-scene-bar" style={{ background: p.accent }} />
+                      <div className="pf-scene-head">
+                        <span className="pf-scene-name">{p.name}</span>
+                        {on && <Tag color="green">当前</Tag>}
+                        {locked && <Tag>冷却中</Tag>}
+                      </div>
+                      <div className="pf-scene-subtitle">{p.subtitle}</div>
+                      <ul className="pf-scene-points">
+                        {(p.highlights || []).map((h) => (
+                          <li key={h}>{h}</li>
+                        ))}
+                      </ul>
+                      <div className="pf-scene-tags">
+                        {(p.tags || []).slice(0, 4).map((t) => (
+                          <Tag key={t}>{t}</Tag>
+                        ))}
+                        {!p.tags?.length && <span className="pf-scene-empty">不限标签</span>}
+                      </div>
+                    </Card>
+                  );
+                })}
+          </div>
+        )}
 
-        {!loading && !chosen && (
+        {!loading && !loadError && !chosen && (
           <Typography.Paragraph type="secondary" className="pf-scene-foot">
             选定后会直接进入工作台；想改主意只有一个入口——本页。
           </Typography.Paragraph>

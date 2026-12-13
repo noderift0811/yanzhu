@@ -1,5 +1,4 @@
-/* 豆包式追问气泡：挂在骨架消息区末尾，自带纸卡片底，深浅骨架下都清晰。
-   不继承骨架的 --pf-*，只用外壳纸感 token；点一下即把问题发出去。 */
+/* 追问建议使用外壳语义色，不覆盖各骨架的聊天主题。 */
 
 .pf-followup {
   display: flex;
@@ -18,7 +17,7 @@
 .pf-followup-label {
   font-size: 10.5px;
   letter-spacing: 0.04em;
-  color: #9b8d7d;
+  color: var(--yz-ink-3);
   padding-left: 2px;
 }
 
@@ -34,29 +33,29 @@
   gap: 7px;
   max-width: 100%;
   padding: 7px 11px;
-  border: 1px solid #e5d8c6;
+  border: 1px solid var(--yz-line);
   border-radius: 999px;
-  background: #fffdf8;
-  color: #4a4239;
+  background: var(--yz-card);
+  color: var(--yz-ink);
   font: inherit;
   font-size: 12px;
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(80, 60, 40, 0.07);
+  box-shadow: var(--yz-shadow-1);
   transition: border-color 0.15s, background 0.15s, transform 0.15s;
 }
 
 .pf-followup-chip .anticon {
   flex: none;
   font-size: 10px;
-  color: #b0563a;
+  color: var(--yz-brand);
   transition: transform 0.15s;
 }
 
 .pf-followup-chip:hover:not(:disabled) {
-  border-color: #b0563a;
-  background: #fff7f1;
+  border-color: var(--yz-brand);
+  background: var(--yz-brand-soft);
   transform: translateY(-1px);
 }
 

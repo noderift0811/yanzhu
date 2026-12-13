@@ -31,7 +31,7 @@
 
 .pf-deco.is-selected {
   border-color: var(--yz-brand, #b0563a);
-  box-shadow: 0 8px 24px rgba(176, 86, 58, 0.28);
+  box-shadow: 0 8px 24px rgba(53, 108, 88, 0.22);
 }
 
 .pf-deco-body {
@@ -115,7 +115,7 @@
 .pf-deco--sticker.is-selected {
   border-color: var(--yz-brand, #b0563a);
   background: var(--yz-card, #fffdf8);
-  box-shadow: 0 8px 24px rgba(176, 86, 58, 0.28);
+  box-shadow: 0 8px 24px rgba(53, 108, 88, 0.22);
 }
 
 .pf-deco-sticker { display: inline-flex; filter: drop-shadow(0 3px 5px rgba(80, 60, 40, 0.18)); }

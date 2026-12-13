@@ -45,7 +45,7 @@
 }
 
 .ag-build-status.is-running {
-  border-color: rgba(176, 86, 58, 0.4);
+  border-color: var(--yz-brand);
   background: var(--yz-brand-soft);
   color: var(--yz-brand-deep);
 }
@@ -129,7 +129,7 @@
   border-color: var(--yz-brand);
   background: var(--yz-brand);
   color: var(--yz-card);
-  box-shadow: 0 0 0 4px rgba(176, 86, 58, 0.16);
+  box-shadow: 0 0 0 4px var(--yz-brand-soft);
 }
 
 .ag-step.is-done .ag-step-dot {

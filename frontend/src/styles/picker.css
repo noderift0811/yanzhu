@@ -1,4 +1,4 @@
-/* 换骨架选择器 + 骨架 chip：纸感面板，与人格库卡片同一套边框与主色 */
+/* 换骨架选择器与骨架标签：沿用产品级语义色。 */
 
 .pf-pick-hint {
   font-size: 12.5px !important;
@@ -15,7 +15,7 @@
   padding: 2px 4px 4px 2px;
 }
 
-/* 骨架卡片是一张张小纸签：细边 + 暖投影，选中时盖赤陶色 */
+/* 卡片状态以边框与品牌色区分，不依赖投影。 */
 .pf-sk-card {
   position: relative;
   display: block;
@@ -27,7 +27,7 @@
   border-radius: var(--yz-r-md);
   cursor: pointer;
   font: inherit;
-  box-shadow: 0 1px 0 rgba(84, 62, 44, 0.04);
+  box-shadow: var(--yz-shadow-1);
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
 
@@ -46,7 +46,7 @@
 
 .pf-sk-card-sel {
   border-color: var(--yz-brand);
-  box-shadow: 0 0 0 3px rgba(176, 86, 58, 0.14);
+  box-shadow: 0 0 0 3px var(--yz-brand-soft);
 }
 
 .pf-sk-name {
@@ -79,7 +79,7 @@
   font-size: 10.5px;
   line-height: 16px;
   color: var(--yz-brand-deep);
-  background: rgba(176, 86, 58, 0.14);
+  background: var(--yz-brand-soft);
   border-radius: 8px;
 }
 
@@ -128,7 +128,7 @@
   color: var(--yz-brand);
   background: none;
   border: none;
-  border-bottom: 1px dashed rgba(176, 86, 58, 0.45);
+  border-bottom: 1px dashed var(--yz-brand);
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }

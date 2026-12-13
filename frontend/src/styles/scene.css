@@ -76,6 +76,19 @@
   box-shadow: none;
 }
 
+.pf-scene-card:focus-visible {
+  outline: 2px solid var(--yz-brand);
+  outline-offset: 3px;
+}
+
+.pf-scene-skeleton {
+  cursor: progress;
+}
+
+.pf-scene-skeleton:hover {
+  transform: none;
+}
+
 .pf-scene-bar {
   position: absolute;
   top: 0;
@@ -143,7 +156,7 @@
   flex-wrap: wrap;
   margin-top: 18px;
   padding: 12px 14px;
-  border: 1px solid var(--yz-seal);
+  border: 1px solid var(--yz-brand);
   border-radius: 6px;
   background: var(--yz-card);
   color: var(--yz-ink-2);
@@ -215,13 +228,13 @@
   background: var(--yz-brand);
   color: #fff;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(176, 86, 58, 0.28);
+  box-shadow: var(--yz-shadow-2);
   transition: transform 0.18s, box-shadow 0.18s;
 }
 
 .pf-fab:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(176, 86, 58, 0.36);
+  box-shadow: var(--yz-shadow-2);
 }
 
 .pf-fab:focus-visible {
@@ -558,7 +571,7 @@
   border-radius: 4px;
 }
 
-.pf-imm-hint-close:hover { color: var(--yz-seal); background: rgba(193, 90, 60, 0.08); }
+.pf-imm-hint-close:hover { color: var(--yz-brand); background: var(--yz-brand-soft); }
 
 .pf-imm-hint-icon {
   flex: none;

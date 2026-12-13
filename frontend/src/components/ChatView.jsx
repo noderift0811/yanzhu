@@ -59,6 +59,7 @@ const SAVE_ITEMS = [
   { type: "divider" },
   { key: "html", label: "网页存为单文件 HTML" },
   { key: "spec", label: "配置存为 JSON" },
+  { key: "prompts", icon: <FileTextOutlined />, label: "导出提示词" },
 ];
 
 // 外观菜单：换骨架与调配色同属「视觉调整」，收进一个入口减少头部噪音
@@ -104,6 +105,7 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
     { key: "create", icon: <PlusOutlined />, label: "新建人格" },
     { key: "personas", icon: <BookOutlined />, label: "人格库" },
     { key: "scene", icon: <SwapOutlined />, label: "换场景" },
+    { key: "rebuild", icon: <ReloadOutlined />, label: "重建人格" },
     { key: "replay", icon: <PlayCircleOutlined />, label: "重看建造过程" },
     { key: "memory", icon: <BulbOutlined />, label: `${current?.name || "ta"} 记住的事` },
     { key: "corpus", icon: <DatabaseOutlined />, label: "我的语料" },
@@ -130,6 +132,7 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
     if (key === "create") setCreateOpen(true);
     else if (key === "personas") navigate("/personas");
     else if (key === "scene") navigate("/scene");
+    else if (key === "rebuild") setRebuildOpen(true);
     else if (key === "replay") onReplayBuild?.();
     else if (key === "memory") setMemoryOpen(true);
     else if (key === "corpus") setCorpusOpen(true);
@@ -354,6 +357,10 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
   }, [cid, chat.messages.length, lastContentLength, chat.sending]);
 
   const save = (kind) => {
+    if (kind === "prompts") {
+      exportPrompts();
+      return;
+    }
     const messages = chat.messages;
     if (!messages.length) {
       message.warning("这个会话还没有可保存的内容");
@@ -491,11 +498,6 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
               站点
             </Button>
           </Dropdown>
-          <Tooltip title="改限定词，重跑五步 Agent 链路（覆盖当前或另建一个）">
-            <Button size="small" type="text" icon={<ReloadOutlined />} onClick={() => setRebuildOpen(true)}>
-              重建
-            </Button>
-          </Tooltip>
           <Dropdown
             trigger={["click"]}
             menu={{
@@ -509,18 +511,19 @@ export default function ChatView({ persona, onBack, headerExtra, onPersonaChange
           </Dropdown>
           <Dropdown
             trigger={["click"]}
-            menu={{ items: SAVE_ITEMS, onClick: ({ key }) => save(key) }}
-            disabled={!chat.messages.length}
+            menu={{
+              items: SAVE_ITEMS.map((item) =>
+                item.type === "divider" || item.key === "prompts"
+                  ? item
+                  : { ...item, disabled: !chat.messages.length }
+              ),
+              onClick: ({ key }) => save(key),
+            }}
           >
             <Button size="small" type="text" icon={<DownloadOutlined />}>
               保存
             </Button>
           </Dropdown>
-          <Tooltip title="导出这个人格当前生效的全部提示词">
-            <Button size="small" type="text" icon={<FileTextOutlined />} onClick={exportPrompts}>
-              提示词
-            </Button>
-          </Tooltip>
           <Tooltip title={immersive ? "退出沉浸（Esc）" : "全屏沉浸，只留这个人格"}>
             <Button
               size="small"

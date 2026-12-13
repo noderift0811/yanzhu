@@ -12,7 +12,7 @@
   gap: 14px;
   padding: 16px;
   margin-bottom: 18px;
-  background: linear-gradient(120deg, var(--yz-card), rgba(193, 90, 60, 0.05));
+  background: linear-gradient(120deg, var(--yz-card), rgba(53, 108, 88, 0.05));
   border: 1px solid var(--yz-line);
   border-radius: 10px;
 }

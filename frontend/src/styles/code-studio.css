@@ -1,7 +1,7 @@
 .cs-root {
   min-height: 100vh;
-  background: var(--yz-bg, #f6f7fb);
-  color: #1f2328;
+  background: var(--yz-paper, #f2f5f2);
+  color: var(--yz-ink, #1d2b24);
 }
 
 .cs-main {
@@ -28,9 +28,9 @@
   gap: 8px;
   margin: 0 0 16px;
   padding: 14px 16px;
-  background: #fff;
-  border: 1px solid #e6e8ef;
-  border-radius: 14px;
+  background: var(--yz-card, #fbfcfb);
+  border: 1px solid var(--yz-line, #dce5df);
+  border-radius: 18px;
 }
 
 .cs-grid {
@@ -40,9 +40,9 @@
 }
 
 .cs-panel {
-  background: #fff;
-  border: 1px solid #e6e8ef;
-  border-radius: 14px;
+  background: var(--yz-card, #fbfcfb);
+  border: 1px solid var(--yz-line, #dce5df);
+  border-radius: 18px;
   padding: 16px;
 }
 
@@ -55,10 +55,10 @@
 }
 
 .cs-frame-wrap {
-  border: 1px solid #dfe3ec;
+  border: 1px solid var(--yz-line, #dce5df);
   border-radius: 10px;
   overflow: hidden;
-  background: #fafbfd;
+  background: var(--yz-paper-deep, #e8eee9);
 }
 
 .cs-frame {
@@ -104,7 +104,7 @@
   padding-left: 18px;
   font-size: 12px;
   line-height: 1.8;
-  color: #c0392b;
+  color: var(--yz-seal, #ad5144);
 }
 
 .cs-versions {
@@ -116,7 +116,7 @@
 }
 
 .cs-versions li + li {
-  border-top: 1px solid #eef0f5;
+  border-top: 1px solid var(--yz-line, #dce5df);
 }
 
 .cs-version {
@@ -134,7 +134,8 @@
 }
 
 .cs-version.is-active {
-  background: #f2f4ff;
+  background: var(--yz-brand-soft, #e2efe7);
+  color: var(--yz-brand-deep, #285543);
   border-radius: 8px;
 }
 
@@ -149,7 +150,7 @@
 
 .cs-version-time {
   font-size: 11px;
-  color: #8a90a0;
+  color: var(--yz-ink-3, #75847b);
   white-space: nowrap;
 }
 
