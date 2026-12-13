@@ -28,4 +28,27 @@ export default defineConfig({
     host: "127.0.0.1", port: 4180, strictPort: true, proxy: apiProxy,
     allowedHosts: TUNNEL_HOSTS,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const moduleId = id.replace(/\\/g, "/");
+          if (!moduleId.includes("/node_modules/")) return;
+
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(moduleId)) {
+            return "vendor-react";
+          }
+          if (/\/node_modules\/@ant-design\/icons-svg\//.test(moduleId)) {
+            return "vendor-icons-svg";
+          }
+          if (/\/node_modules\/(@rc-component|rc-[^/]+)\//.test(moduleId)) {
+            return "vendor-rc";
+          }
+          if (/\/node_modules\/(antd|@ant-design)\//.test(moduleId)) {
+            return "vendor-antd";
+          }
+        },
+      },
+    },
+  },
 });
