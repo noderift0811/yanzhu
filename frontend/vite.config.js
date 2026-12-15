@@ -35,11 +35,17 @@ export default defineConfig({
           const moduleId = id.replace(/\\/g, "/");
           if (!moduleId.includes("/node_modules/")) return;
 
+          if (/\/node_modules\/@babel\/runtime\//.test(moduleId)) {
+            return "vendor-babel";
+          }
           if (/\/node_modules\/(react|react-dom|scheduler)\//.test(moduleId)) {
             return "vendor-react";
           }
           if (/\/node_modules\/@ant-design\/icons-svg\//.test(moduleId)) {
             return "vendor-icons-svg";
+          }
+          if (/\/node_modules\/@ant-design\/fast-color\//.test(moduleId)) {
+            return "vendor-rc";
           }
           if (/\/node_modules\/(@rc-component|rc-[^/]+)\//.test(moduleId)) {
             return "vendor-rc";
