@@ -47,7 +47,11 @@ def _public(row) -> Dict[str, Any]:
 
 
 @router.post("/build")
-async def build_patch(body: CodeGenIn, user=Depends(get_current_user), conn=Depends(get_db)):
+async def build_patch(
+    body: CodeGenIn,
+    user=Depends(get_current_user),
+    conn=Depends(get_db, scope="function"),
+):
     """对已有 active 人格编译界面补丁。生成一次草稿版本，返回补丁 + 校验报告 + 预览 HTML。"""
     check_quota(conn, user, "gen")
     row = _owned(conn, body.persona_id, user["id"])
@@ -86,7 +90,11 @@ async def build_patch(body: CodeGenIn, user=Depends(get_current_user), conn=Depe
 
 
 @router.get("/list")
-async def list_versions(persona_id: str, user=Depends(get_current_user), conn=Depends(get_db)):
+async def list_versions(
+    persona_id: str,
+    user=Depends(get_current_user),
+    conn=Depends(get_db, scope="function"),
+):
     rows = conn.execute(
         "SELECT * FROM code_versions WHERE user_id=? AND persona_id=? ORDER BY created_at DESC LIMIT 30",
         (user["id"], persona_id),
@@ -95,7 +103,11 @@ async def list_versions(persona_id: str, user=Depends(get_current_user), conn=De
 
 
 @router.get("/current")
-async def current_version(persona_id: str, user=Depends(get_current_user), conn=Depends(get_db)):
+async def current_version(
+    persona_id: str,
+    user=Depends(get_current_user),
+    conn=Depends(get_db, scope="function"),
+):
     row = conn.execute(
         "SELECT * FROM code_versions WHERE user_id=? AND persona_id=? AND status='adopted'"
         " ORDER BY created_at DESC LIMIT 1",
@@ -105,7 +117,11 @@ async def current_version(persona_id: str, user=Depends(get_current_user), conn=
 
 
 @router.post("/adopt")
-async def adopt(body: CodeAdoptIn, user=Depends(get_current_user), conn=Depends(get_db)):
+async def adopt(
+    body: CodeAdoptIn,
+    user=Depends(get_current_user),
+    conn=Depends(get_db, scope="function"),
+):
     """采用草稿：先校验补丁合法，再把同人格旧 adopted 归档，草稿转 adopted。"""
     ensure_active(_owned(conn, body.persona_id, user["id"]))
     target = conn.execute(
@@ -137,7 +153,11 @@ async def adopt(body: CodeAdoptIn, user=Depends(get_current_user), conn=Depends(
 
 
 @router.post("/rollback")
-async def rollback(body: CodeGenIn, user=Depends(get_current_user), conn=Depends(get_db)):
+async def rollback(
+    body: CodeGenIn,
+    user=Depends(get_current_user),
+    conn=Depends(get_db, scope="function"),
+):
     """回滚：把当前 adopted 归档，恢复到骨架装配（移除 spec_json.code_patch）。"""
     ensure_active(_owned(conn, body.persona_id, user["id"]))
     adopted = conn.execute(
