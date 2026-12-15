@@ -57,7 +57,7 @@ def _payload(conn: sqlite3.Connection, persona_id: str, extra: Dict[str, Any] | 
 def get_pet(
     persona_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     _owned(conn, persona_id, user["id"])
     row = ensure_pet(conn, persona_id, user["id"])
@@ -70,7 +70,7 @@ def patch_pet(
     persona_id: str,
     body: PetPatchIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     _owned(conn, persona_id, user["id"])
     row = ensure_pet(conn, persona_id, user["id"])
@@ -100,7 +100,7 @@ def patch_pet(
 def checkin_pet(
     persona_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     """续火花：按用户本地自然日去重（缺省 UTC+8，前端 X-TZ-Offset 可覆盖）。
 

@@ -23,7 +23,7 @@ router = APIRouter(tags=["memory"], dependencies=[Depends(get_current_user)])
 def get_memories(
     persona_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     _owned(conn, persona_id, user["id"])
     items = list_facts(conn, persona_id)
@@ -35,7 +35,7 @@ def remove_memory(
     persona_id: str,
     fact_id: int,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> None:
     _owned(conn, persona_id, user["id"])
     if not delete_fact(conn, persona_id, fact_id):

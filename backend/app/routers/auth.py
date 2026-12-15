@@ -45,7 +45,7 @@ def _issue_tokens(conn: sqlite3.Connection, user_id: str) -> TokenOut:
 def register(
     body: RegisterIn,
     request: Request,
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> TokenOut:
     check_limit_if_enabled(request, *REGISTER_LIMIT, scope="register")
     exists = conn.execute("SELECT 1 FROM users WHERE username=?", (body.username,)).fetchone()
@@ -63,7 +63,7 @@ def register(
 async def login(
     body: LoginIn,
     request: Request,
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> TokenOut:
     check_limit_if_enabled(request, *LOGIN_LIMIT, scope="login")
     row = conn.execute("SELECT * FROM users WHERE username=?", (body.username,)).fetchone()
@@ -73,7 +73,10 @@ async def login(
 
 
 @router.post("/refresh", response_model=TokenOut)
-def refresh(body: RefreshIn, conn: sqlite3.Connection = Depends(get_db)) -> TokenOut:
+def refresh(
+    body: RefreshIn,
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
+) -> TokenOut:
     try:
         payload = decode_token(body.refresh_token)
     except jwt.PyJWTError:
@@ -92,7 +95,7 @@ def refresh(body: RefreshIn, conn: sqlite3.Connection = Depends(get_db)) -> Toke
 @router.get("/me")
 def me(
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> dict:
     return {
         "id": user["id"],
@@ -115,7 +118,7 @@ def me(
 def set_scene(
     body: SceneIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> dict:
     """首次选场景或受控切换。规则全在 scenes.py，路由只做透传。"""
     return choose_scene(conn, user, body.scene, body.confirm)
@@ -124,7 +127,7 @@ def set_scene(
 @router.get("/usage")
 def usage(
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> dict:
     """近 7 天 LLM 调用统计：按用户自然日聚合，按用途分列。
 
@@ -158,7 +161,7 @@ def usage(
 @router.post("/scene/undo")
 def undo_switch(
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> dict:
     """24h 内反悔一次场景切换；demo 账号拒绝（它本就能随时连切）。"""
     return undo_scene(conn, user)
@@ -168,7 +171,7 @@ def undo_switch(
 def set_tone(
     body: ToneIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> dict:
     """语气开关：只改传了的项，不调 LLM、不耗生成配额。"""
     tone = update_tone(conn, user, body.model_dump(exclude_none=True))

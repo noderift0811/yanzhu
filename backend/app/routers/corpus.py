@@ -21,7 +21,7 @@ class CorpusIn(BaseModel):
 @router.get("")
 def docs(
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     return {"items": list_docs(conn, user["id"]), "max": MAX_DOCS, "max_chars": MAX_CHARS}
 
@@ -30,7 +30,7 @@ def docs(
 def add_doc(
     body: CorpusIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     return add(conn, user["id"], body.title, body.content)
 
@@ -39,7 +39,7 @@ def add_doc(
 def delete_doc(
     doc_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     return {"deleted": remove(conn, user["id"], doc_id)}
 
@@ -50,7 +50,7 @@ def search(
     top_k: int = 3,
     preset_id: str | None = None,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     """现场验证：私有语料命中、且内置护栏条目仍占位。"""
     from ..private_corpus import entries_of

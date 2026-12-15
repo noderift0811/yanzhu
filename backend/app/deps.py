@@ -29,7 +29,7 @@ def _extract_token(request: Request) -> str:
 
 async def get_current_user(
     request: Request,
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> sqlite3.Row:
     token = _extract_token(request)
     if not token:

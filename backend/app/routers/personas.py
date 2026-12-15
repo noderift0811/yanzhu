@@ -158,7 +158,7 @@ async def _run_pipeline(
 def list_personas(
     scope: str = "active",
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     """scope=active 是当前场景可用人格，scope=archived 是切换场景留下的只读历史。
 
@@ -199,7 +199,7 @@ def list_personas(
 async def create_persona(
     body: PersonaCreateIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     check_quota(conn, user, "gen")
     if not body.tags and not body.free_text.strip():
@@ -230,7 +230,7 @@ async def create_persona(
 def get_persona(
     persona_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     return _detail(conn, persona_id, user["id"])
 
@@ -240,7 +240,7 @@ def patch_persona(
     persona_id: str,
     body: PersonaPatchIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     """局部更新：改名 / 改主题 / 换骨架。全程不调 LLM、不耗生成配额。"""
     row = _owned(conn, persona_id, user["id"])
@@ -340,7 +340,7 @@ def patch_persona(
 def delete_persona(
     persona_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> None:
     _owned(conn, persona_id, user["id"])
     conn.execute(
@@ -368,7 +368,7 @@ async def regenerate_persona(
     persona_id: str,
     body: PersonaCreateIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     ensure_active(_owned(conn, persona_id, user["id"]))
     check_quota(conn, user, "gen")

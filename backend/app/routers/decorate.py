@@ -23,7 +23,11 @@ _SKELETON_NAMES = {s["id"]: s["name"] for s in SKELETONS}
 
 
 @router.post("", response_model=DecorateOut)
-async def decorate(body: DecorateIn, user=Depends(get_current_user), conn=Depends(get_db)) -> DecorateOut:
+async def decorate(
+    body: DecorateIn,
+    user=Depends(get_current_user),
+    conn=Depends(get_db, scope="function"),
+) -> DecorateOut:
     adapter = get_adapter("decorate")
     started = time.time()
     try:

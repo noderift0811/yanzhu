@@ -218,7 +218,7 @@ def _streaming_response(event_gen) -> StreamingResponse:
 def list_conversations(
     persona_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     _owned_persona(conn, user["id"], persona_id)
     rows = conn.execute(
@@ -243,7 +243,7 @@ def create_conversation(
     persona_id: str,
     body: ConversationCreateIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     persona = _owned_persona(conn, user["id"], persona_id)
     ensure_active(persona)
@@ -267,7 +267,7 @@ def create_conversation(
 def delete_conversation(
     conversation_id: str,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> None:
     """关闭会话：只删自己的，消息随会话一起清掉；人格与主页面不受影响。"""
     _owned_conversation(conn, user["id"], conversation_id)
@@ -281,7 +281,7 @@ def get_messages(
     before_id: Optional[int] = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     _owned_conversation(conn, user["id"], conversation_id)
     if before_id is not None:
@@ -347,7 +347,7 @@ async def send_message(
     conversation_id: str,
     body: MessageCreateIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     """M0：非流式，整条返回。M1 升级点：改 SSE（chat_stream 逐 token 推送）。"""
     conv = _owned_conversation(conn, user["id"], conversation_id)

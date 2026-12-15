@@ -31,6 +31,10 @@ def db_session():
 
 
 def get_db():
-    """FastAPI 依赖：请求级连接，成功即提交。"""
+    """FastAPI 依赖：提交成功请求的事务。
+
+    普通路由用 Depends(get_db, scope="function")，确保响应发出前完成提交；
+    需要在流式响应期间持有连接的路由保留默认 request scope。
+    """
     with db_session() as conn:
         yield conn

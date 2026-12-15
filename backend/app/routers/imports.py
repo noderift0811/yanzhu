@@ -47,7 +47,7 @@ def preview(body: ImportIn, user: sqlite3.Row = Depends(get_current_user)) -> Di
 def replicate(
     body: ImportIn,
     user: sqlite3.Row = Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: sqlite3.Connection = Depends(get_db, scope="function"),
 ) -> Dict[str, Any]:
     """一键复刻：生成新人格（新 id / 新归属），不调 LLM、不耗配额。"""
     data = extract_spec(body.raw)
