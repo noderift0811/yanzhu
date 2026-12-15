@@ -91,7 +91,17 @@ for scene, q in queries.items():
     hits = retrieve(q, top_k=3, preset_id=scene)
     check(f"{scene} 有命中", bool(hits), q)
     check(f"{scene} 命中全部来自本场景", all(h["scene"] == scene for h in hits), [(h["scene"], h["id"]) for h in hits])
-    check(f"{scene} 分数降序", [h["score"] for h in hits] == sorted((h["score"] for h in hits), reverse=True), hits)
+    check(
+        f"{scene} 混合分降序",
+        [h["hybrid_score"] for h in hits]
+        == sorted((h["hybrid_score"] for h in hits), reverse=True),
+        hits,
+    )
+    check(
+        f"{scene} rank 对应排序",
+        [h["rank"] for h in hits] == list(range(1, len(hits) + 1)),
+        hits,
+    )
 
 refuse = retrieve(queries["workplace"], top_k=3, preset_id="workplace")
 check("职场「想拒绝加班」首条是拒绝话术", refuse and refuse[0]["id"] == "refuse-overtime", [h["id"] for h in refuse])

@@ -234,7 +234,7 @@ def rerank_hits(query: str, hits: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def retrieve(query: str, top_k: int = 3, preset_id: Optional[str] = None) -> List[Dict[str, Any]]:
-    """返回按 BM25 分数降序的证据条目；无有效命中时返回空列表（不硬凑）。
+    """返回按 BM25 与概念匹配混合分降序的证据条目；无有效命中时返回空列表。
 
     preset_id 为真实场景时只搜该场景语料；为空或 free 时合并全库，
     并在结果里带上 scene 字段说明证据来自哪个场景。
